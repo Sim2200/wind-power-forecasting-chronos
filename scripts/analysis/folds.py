@@ -41,7 +41,7 @@ SOURCES = {
     2: {"patchtst_100": ("fold2_patchtst_100pct", "test"), "lstm_100": ("fold2_lstm_100pct", "test"),
         "chronos_ft_100": ("ex_chronos_ft_100pct_s2021", "val"), "chronos_lora_100": ("ex_chronos_lora_100pct_s2021", "val"),
         "chronos_base_ft_100": ("chronos_ft_base_100pct_nan_g2", "val"), "chronos_zeroshot": ("ex_chronos_zeroshot", "val")},
-    3: {"patchtst_100": ("fold3_patchtst_100pct", "test"), "lstm_100": ("fold3_lstm_100pct", "test"),
+    3: {"patchtst_100": ("fold3_patchtst_100pct_s2021", "test"), "lstm_100": ("fold3_lstm_100pct_s2021", "test"),
         "chronos_zeroshot": ("fold3_chronos_zeroshot", "test")},
 }
 

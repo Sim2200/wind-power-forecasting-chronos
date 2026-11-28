@@ -115,7 +115,7 @@ def _fold(fold: int, results: Path, model: str, h: str) -> tuple[float, float | 
     """Fold test MASE at `h`: mean ± std over the seed files present (seed 2021 has no suffix), std None for one seed, None
     when the model has no score on the fold."""
     values = []
-    for suffix in ("", "_s2022", "_s2023"):
+    for suffix in ("", "_s2021", "_s2022", "_s2023"):  # fold 2's first seed has no suffix
         path = results / f"{FOLDS[fold].get(model, '-')}{suffix}_test.json"
         if path.exists():
             values.append(json.loads(path.read_text())[h]["mase"])
@@ -136,9 +136,9 @@ def _grid_test(results: Path, model: str, h: str) -> tuple[float, float | None] 
 
 def periods_figure(results: Path, out: Path) -> None:
     models = list(PERIOD_MODELS)
-    periods = tuple((f"fold {n} test: days {FOLD_DAYS[n]}", functools.partial(_fold, n)) for n in sorted(FOLDS, reverse=True)
-                    if any(_fold(n, results, m, "64") for m in models)) + (("grid test: days 196 to 245", _grid_test),)
-    fig, axes = plt.subplots(1, len(HORIZONS), figsize=(11, 3.9), sharey=True)
+    periods = tuple((f"fold {n} test\ndays {FOLD_DAYS[n]}", functools.partial(_fold, n)) for n in sorted(FOLDS, reverse=True)
+                    if any(_fold(n, results, m, "64") for m in models)) + (("grid test\ndays 196 to 245", _grid_test),)
+    fig, axes = plt.subplots(1, len(HORIZONS), figsize=(13, 4.2), sharey=True)
     width = 0.8 / len(models)
     for ax, h in zip(axes, HORIZONS):
         for p, (title, score) in enumerate(periods):
@@ -151,11 +151,12 @@ def periods_figure(results: Path, out: Path) -> None:
                 color, hatch = HATCH.get(model, (COLORS.get(model), None))
                 ax.bar(x, mean, width * 0.9, color=color, hatch=hatch, edgecolor="white" if hatch else color, linewidth=0.6, yerr=std, capsize=2,
                        ecolor=INK, label=LABELS[model] if (p == len(periods) - 1 and h == HORIZONS[0]) else None)
-                ax.annotate(f"{mean:.3f}", (x, mean), textcoords="offset points", xytext=(0, 3), ha="center", fontsize=6.5, color=MUTED)
+                ax.annotate(f"{mean:.3f}", (x, mean + (std or 0)), textcoords="offset points", xytext=(0, 2), ha="center", fontsize=5.8,
+                            color=MUTED, rotation=90, va="bottom")
         ax.set_xticks(range(len(periods)))
         ax.set_xticklabels([t for t, _ in periods], fontsize=9)
         ax.set_title(f"H = {h}", fontsize=10, color=INK, loc="left")
-        ax.set_ylim(0.4, 0.8)
+        ax.set_ylim(0.4, 0.82)
         _style(ax)
     axes[0].set_ylabel("MASE on the held-out period", color=MUTED, fontsize=9)
     handles, labels = axes[0].get_legend_handles_labels()
