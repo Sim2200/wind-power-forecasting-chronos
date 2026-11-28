@@ -72,7 +72,7 @@ Chronos leads (test, every horizon), fine-tuning widens the lead by 2 to 4%, LoR
 the seeds) and, for the 100% rows, zero-shot and persistence, a 95% interval from 1000 bootstrap resamples of the forecast
 origins (first seed of each cell), with the paired interval of the difference to zero-shot Chronos. `scripts/analysis/plot_findings.py`
 draws the three figures of this section from the JSON files: `docs/figures/ex03_weekly.png` (test MASE per week), `ex03_bootstrap.png`
-(the paired differences with their intervals, validation and test) and `ex03_two_periods.png` (the two held-out periods side by side).
+(the paired differences with their intervals, validation and test) and `ex03_periods.png` (the held-out periods side by side).
 
 - **The validation lead of the from-scratch models is real at H = 64 and marginal at H = 36.** PatchTST against zero-shot on
   validation: −0.072 at H = 64 with interval [−0.124, −0.017]; the LSTM −0.081 [−0.121, −0.038]. At H = 36 the PatchTST interval
@@ -86,7 +86,7 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
 - **The weeks are not uniform.** At H = 64 PatchTST beats zero-shot Chronos in weeks 4 and 6 and loses in weeks 1, 2, 3, 5
   and 7; at H = 36 it loses in six of the seven. Persistence wins weeks 1 and 2 at H = 36, the two most volatile weeks. The
   reversal is not two bad weeks; it is the typical week, with the from-scratch models ahead only in the two calmest ones.
-- **Second fold** (`scripts/analysis/fold2.py`, `results/ds02_splits_fold2.json`, `configs/*_fold2.json`): the split moved back
+- **Second fold** (`scripts/analysis/folds.py`, `results/ds02_splits_fold2.json`, `configs/*_fold2.json`): the split moved back
   by 25 days, so days 171 to 196, the grid's validation months, become a test period. PatchTST and the LSTM are retrained on the
   first 146 days with early stopping on days 146 to 171; Chronos needs no retraining, since nothing of its was chosen on those
   days, and its grid validation forecasts are rescored on the fold's MASE scale: zero-shot 0.264 / 0.587 / 0.690, full fine-tune
