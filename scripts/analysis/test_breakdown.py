@@ -75,11 +75,12 @@ def _mase_from(err: np.ndarray, cnt: np.ndarray, scale: np.ndarray, idx: np.ndar
     return float((mae_t[use] / scale[use]).mean())
 
 
-def bootstrap(preds: dict, y: np.ndarray, valid: np.ndarray, scale: np.ndarray, n: int = 1000, seed: int = 0) -> dict:
+def bootstrap(preds: dict, y: np.ndarray, valid: np.ndarray, scale: np.ndarray, n: int = 1000, seed: int = 0,
+              models: tuple[str, ...] = BOOTSTRAP_MODELS) -> dict:
     rng = np.random.default_rng(seed)
     n_origins = y.shape[1]
     samples = [rng.integers(0, n_origins, n_origins) for _ in range(n)]
-    pieces = {key: {h: _per_origin(preds[key][0], y, valid, h) for h in HORIZONS} for key in BOOTSTRAP_MODELS if key in preds}
+    pieces = {key: {h: _per_origin(preds[key][0], y, valid, h) for h in HORIZONS} for key in models if key in preds}
     draws = {key: {h: np.array([_mase_from(*pieces[key][h], scale, s) for s in samples]) for h in HORIZONS} for key in pieces}
     full = np.arange(n_origins)
     out = {}

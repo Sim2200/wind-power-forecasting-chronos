@@ -1,13 +1,14 @@
 """The three figures behind the EX-03 "how solid is the reversal" section, drawn from the JSON files, no compute:
 docs/figures/ex03_weekly.png (test MASE per week at H = 36 and 64), ex03_bootstrap.png (paired bootstrap difference to zero-shot
-Chronos with its 95% interval, validation and test) and ex03_two_periods.png (MASE on the two held-out periods: fold 2's test days
-171 to 196 and the grid's test days 196 to 245).
+Chronos with its 95% interval, validation and test) and ex03_periods.png (MASE on the held-out periods: fold 3's test days 146 to
+171, fold 2's test days 171 to 196 and the grid's test days 196 to 245; a model is drawn where it has a valid score).
 
     python scripts/analysis/plot_findings.py [--results results] [--figures docs/figures]
 """
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import logging
 from pathlib import Path
@@ -22,17 +23,26 @@ _LOG = logging.getLogger(__name__)
 # the grid palette (plot_grid.py), validated for colour-vision deficiency; zero-shot and persistence are the references
 COLORS = {"patchtst_100": "#2a78d6", "lstm_100": "#1baf7a", "chronos_ft_100": "#eda100", "chronos_lora_100": "#e87ba4",
           "chronos_zeroshot": "#008300", "persistence": "#6b6a63"}
+HATCH = {"chronos_base_ft_100": ("#eda100", "//")}  # the base model shares the fine-tune hue; the hatch carries its identity
 MARKERS = {"patchtst_100": "o", "lstm_100": "D", "chronos_ft_100": "^", "chronos_lora_100": "v", "chronos_zeroshot": "*", "persistence": "x"}
 LABELS = {"patchtst_100": "PatchTST (quantile), 100%", "lstm_100": "LSTM, 100%", "chronos_ft_100": "Chronos-small, full fine-tune, 100%",
-          "chronos_lora_100": "Chronos-small, LoRA r8, 100%", "chronos_zeroshot": "Chronos-small, zero-shot", "persistence": "Persistence"}
+          "chronos_lora_100": "Chronos-small, LoRA r8, 100%", "chronos_zeroshot": "Chronos-small, zero-shot", "persistence": "Persistence", "chronos_base_ft_100": "Chronos-base, full fine-tune, 100%"}
 INK, MUTED, GRID = "#1a1a19", "#6b6a63", "#e1e0d9"
 HORIZONS = ("36", "64")
+FOLD_DAYS = {2: "171 to 196", 3: "146 to 171"}
 
-# fold-2 records: the grid's validation days (171 to 196) scored as a test period nothing was chosen on
-FOLD2 = {"patchtst_100": "fold2_patchtst_100pct", "lstm_100": "fold2_lstm_100pct", "chronos_ft_100": "fold2_chronos_ft_100pct",
-         "chronos_lora_100": "fold2_chronos_lora_100pct", "chronos_zeroshot": "fold2_chronos_zeroshot"}
+# fold records: {model key: results file stem}; fold 2 tests days 171 to 196 (the grid's validation days), fold 3 days 146 to 171,
+# where only zero-shot Chronos is valid (the fine-tunes trained on those days)
+FOLDS = {3: {"patchtst_100": "fold3_patchtst_100pct", "lstm_100": "fold3_lstm_100pct", "chronos_zeroshot": "fold3_chronos_zeroshot",
+             "persistence": "fold3_persistence"},
+         2: {"patchtst_100": "fold2_patchtst_100pct", "lstm_100": "fold2_lstm_100pct", "chronos_ft_100": "fold2_chronos_ft_100pct",
+             "chronos_lora_100": "fold2_chronos_lora_100pct", "chronos_base_ft_100": "fold2_chronos_base_ft_100pct",
+             "chronos_zeroshot": "fold2_chronos_zeroshot", "persistence": "fold2_persistence"}}
+PERIOD_MODELS = ("patchtst_100", "lstm_100", "chronos_ft_100", "chronos_lora_100", "chronos_base_ft_100", "chronos_zeroshot", "persistence")
 GRID_SEEDS = {"patchtst_100": "ex_patchtst_100pct_seeds", "lstm_100": "ex_lstm_100pct_seeds", "chronos_ft_100": "ex_chronos_ft_100pct_seeds",
               "chronos_lora_100": "ex_chronos_lora_100pct_seeds"}
+GRID_SINGLE = {"chronos_zeroshot": "ex_chronos_zeroshot_test", "chronos_base_ft_100": "chronos_ft_base_100pct_nan_g2_test",
+               "persistence": "baseline_persistence_test"}
 
 
 def _style(ax) -> None:
@@ -101,47 +111,58 @@ def bootstrap(breakdown: dict, out: Path) -> None:
     _LOG.info("-> %s", out)
 
 
-def _fold2(results: Path, model: str, h: str) -> tuple[float, float | None]:
-    """Fold-2 test MASE at `h`: mean ± std over the seed files present (seed 2021 has no suffix), std None for one seed."""
+def _fold(fold: int, results: Path, model: str, h: str) -> tuple[float, float | None] | None:
+    """Fold test MASE at `h`: mean ± std over the seed files present (seed 2021 has no suffix), std None for one seed, None
+    when the model has no score on the fold."""
     values = []
-    for suffix in ("", "_s2022", "_s2023"):
-        path = results / f"{FOLD2[model]}{suffix}_test.json"
+    for suffix in ("", "_s2021", "_s2022", "_s2023"):  # fold 2's first seed has no suffix
+        path = results / f"{FOLDS[fold].get(model, '-')}{suffix}_test.json"
         if path.exists():
             values.append(json.loads(path.read_text())[h]["mase"])
+    if not values:
+        return None
     mean = sum(values) / len(values)
     std = (sum((v - mean) ** 2 for v in values) / (len(values) - 1)) ** 0.5 if len(values) > 1 else None
     return mean, std
 
 
-def _grid_test(results: Path, model: str, h: str) -> tuple[float, float | None]:
-    if model == "chronos_zeroshot":
-        return json.loads((results / "ex_chronos_zeroshot_test.json").read_text())[h]["mase"], None
+def _grid_test(results: Path, model: str, h: str) -> tuple[float, float | None] | None:
+    if model in GRID_SINGLE:
+        path = results / f"{GRID_SINGLE[model]}.json"
+        return (json.loads(path.read_text())[h]["mase"], None) if path.exists() else None
     stat = json.loads((results / f"{GRID_SEEDS[model]}.json").read_text())["test"][h]["mase"]
     return stat["mean"], stat["std"]
 
 
-def two_periods(results: Path, out: Path) -> None:
-    models = list(FOLD2)
-    periods = (("fold 2 test: days 171 to 196", _fold2), ("grid test: days 196 to 245", _grid_test))
-    fig, axes = plt.subplots(1, len(HORIZONS), figsize=(11, 3.9), sharey=True)
+def periods_figure(results: Path, out: Path) -> None:
+    models = list(PERIOD_MODELS)
+    periods = tuple((f"fold {n} test\ndays {FOLD_DAYS[n]}", functools.partial(_fold, n)) for n in sorted(FOLDS, reverse=True)
+                    if any(_fold(n, results, m, "64") for m in models)) + (("grid test\ndays 196 to 245", _grid_test),)
+    fig, axes = plt.subplots(1, len(HORIZONS), figsize=(13, 4.2), sharey=True)
     width = 0.8 / len(models)
     for ax, h in zip(axes, HORIZONS):
         for p, (title, score) in enumerate(periods):
             for i, model in enumerate(models):
-                mean, std = score(results, model, h)
+                stat = score(results, model, h)
+                if stat is None:
+                    continue
+                mean, std = stat
                 x = p + (i - (len(models) - 1) / 2) * width
-                ax.bar(x, mean, width * 0.9, color=COLORS[model], yerr=std, capsize=2, ecolor=INK, label=LABELS[model] if (p == 0 and h == HORIZONS[0]) else None)
-                ax.annotate(f"{mean:.3f}", (x, mean), textcoords="offset points", xytext=(0, 3), ha="center", fontsize=6.5, color=MUTED)
+                color, hatch = HATCH.get(model, (COLORS.get(model), None))
+                ax.bar(x, mean, width * 0.9, color=color, hatch=hatch, edgecolor="white" if hatch else color, linewidth=0.6, yerr=std, capsize=2,
+                       ecolor=INK, label=LABELS[model] if (p == len(periods) - 1 and h == HORIZONS[0]) else None)
+                ax.annotate(f"{mean:.3f}", (x, mean + (std or 0)), textcoords="offset points", xytext=(0, 2), ha="center", fontsize=5.8,
+                            color=MUTED, rotation=90, va="bottom")
         ax.set_xticks(range(len(periods)))
         ax.set_xticklabels([t for t, _ in periods], fontsize=9)
         ax.set_title(f"H = {h}", fontsize=10, color=INK, loc="left")
-        ax.set_ylim(0.4, 0.75)
+        ax.set_ylim(0.4, 0.82)
         _style(ax)
     axes[0].set_ylabel("MASE on the held-out period", color=MUTED, fontsize=9)
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=5, frameon=False, fontsize=8.5, bbox_to_anchor=(0.5, -0.1))
-    fig.suptitle("Two held-out periods, two rankings: the from-scratch models win days 171 to 196, Chronos wins days 196 to 245 "
-                 "(bars: mean over seeds where several ran, whiskers: std)", x=0.01, ha="left", fontsize=10.5, color=INK)
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=8.5, bbox_to_anchor=(0.5, -0.14))
+    fig.suptitle("Held-out periods side by side (bars: mean over seeds where several ran, whiskers: std; a model is drawn where its "
+                 "score is valid)", x=0.01, ha="left", fontsize=10.5, color=INK)
     fig.tight_layout(rect=(0, 0.08, 1, 0.94))
     fig.savefig(out, dpi=160, bbox_inches="tight")
     plt.close(fig)
@@ -159,7 +180,7 @@ def main() -> None:
     breakdown = json.loads((results / "ex03_test_breakdown.json").read_text())
     weekly(breakdown, figures / "ex03_weekly.png")
     bootstrap(breakdown, figures / "ex03_bootstrap.png")
-    two_periods(results, figures / "ex03_two_periods.png")
+    periods_figure(results, figures / "ex03_periods.png")
 
 
 if __name__ == "__main__":

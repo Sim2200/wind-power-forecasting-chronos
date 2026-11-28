@@ -72,7 +72,7 @@ Chronos leads (test, every horizon), fine-tuning widens the lead by 2 to 4%, LoR
 the seeds) and, for the 100% rows, zero-shot and persistence, a 95% interval from 1000 bootstrap resamples of the forecast
 origins (first seed of each cell), with the paired interval of the difference to zero-shot Chronos. `scripts/analysis/plot_findings.py`
 draws the three figures of this section from the JSON files: `docs/figures/ex03_weekly.png` (test MASE per week), `ex03_bootstrap.png`
-(the paired differences with their intervals, validation and test) and `ex03_two_periods.png` (the two held-out periods side by side).
+(the paired differences with their intervals, validation and test) and `ex03_periods.png` (the held-out periods side by side).
 
 - **The validation lead of the from-scratch models is real at H = 64 and marginal at H = 36.** PatchTST against zero-shot on
   validation: −0.072 at H = 64 with interval [−0.124, −0.017]; the LSTM −0.081 [−0.121, −0.038]. At H = 36 the PatchTST interval
@@ -86,7 +86,7 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
 - **The weeks are not uniform.** At H = 64 PatchTST beats zero-shot Chronos in weeks 4 and 6 and loses in weeks 1, 2, 3, 5
   and 7; at H = 36 it loses in six of the seven. Persistence wins weeks 1 and 2 at H = 36, the two most volatile weeks. The
   reversal is not two bad weeks; it is the typical week, with the from-scratch models ahead only in the two calmest ones.
-- **Second fold** (`scripts/analysis/fold2.py`, `results/ds02_splits_fold2.json`, `configs/*_fold2.json`): the split moved back
+- **Second fold** (`scripts/analysis/folds.py`, `results/ds02_splits_fold2.json`, `configs/*_fold2.json`): the split moved back
   by 25 days, so days 171 to 196, the grid's validation months, become a test period. PatchTST and the LSTM are retrained on the
   first 146 days with early stopping on days 146 to 171; Chronos needs no retraining, since nothing of its was chosen on those
   days, and its grid validation forecasts are rescored on the fold's MASE scale: zero-shot 0.264 / 0.587 / 0.690, full fine-tune
@@ -95,14 +95,25 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
   `results/fold2_{patchtst,lstm}_100pct[_s2022|_s2023]_{val,test}.json`): 10 to 11% ahead of every Chronos variant at H = 64 and 7 to 9%
   at H = 36, with 25 fewer days of training data and nothing selected on those days (early stopping used days 146 to 171, where
   PatchTST scored 0.316 / 0.508 / 0.583 and the LSTM 0.309 / 0.491 / 0.566). The
-  lead the from-scratch models had on days 171 to 196 was not selection; it is the period.
-- **So the project has two held-out periods, and they disagree.** On days 171 to 196 the from-scratch models beat Chronos and
-  persistence by about 10% at the long horizons, whether those days are the validation split (grid) or a test split nothing was
-  chosen on (fold 2). On days 196 to 245 Chronos and persistence beat them by 2 to 7%, and nothing beats persistence. The honest
-  conclusion is that on this farm the ranking of the model families depends on the regime of the period: persistence and zero-shot
-  Chronos are a floor no model falls far below in either period, and the from-scratch models are the only ones that beat that
-  floor by a wide margin in any period, and the only ones that fall below it in the other. The report presents both periods; a
-  single test split, either one, would have told a wrong story.
+  lead the from-scratch models had on days 171 to 196 was not selection; it is the period. With the fold's own bootstrap
+  (`results/fold2_bootstrap.json`, `folds.py bootstrap`) the lead is significant: PatchTST −0.078 [−0.134, −0.023] and the LSTM
+  −0.080 [−0.130, −0.030] against zero-shot at H = 64. Persistence scored on the fold (`fold2_persistence_test.json`) is
+  0.266 / 0.604 / 0.722, worse than zero-shot (+0.031 [−0.011, +0.074]), and the base fine-tune rescored there is 0.258 / 0.581 /
+  0.690, level with zero-shot.
+- **Third period, fold 3** (121 / 25 / 25 days, `results/ds02_splits_fold3.json`): days 146 to 171 as a test period. Only
+  zero-shot Chronos, persistence and the retrained from-scratch models are valid there, since every fine-tuned Chronos saw those
+  days in training; zero-shot is scored with `wpf.chronos_eval --splits`. PatchTST retrained on 121 days scores 0.309 ± 0.001 /
+  0.497 ± 0.004 / 0.574 ± 0.002 (three seeds) and the LSTM 0.314 ± 0.021 / 0.491 ± 0.014 / 0.566 ± 0.015, against zero-shot 0.299 /
+  0.514 / 0.600 and persistence 0.298 / 0.525 / 0.617. The from-scratch models lead by 3 to 6% at H = 36 and 64 (LSTM −0.045
+  [−0.080, −0.007] at H = 64, significant; PatchTST −0.024 [−0.068, +0.022], not) and lose by 1 to 4% at H = 6, with 50 fewer
+  training days than the grid.
+- **So the project has three held-out periods, and the ranking moves with them.** At the long horizons the from-scratch models
+  beat zero-shot Chronos and persistence on days 146 to 171 (by 3 to 6%) and on days 171 to 196 (by about 10%), and lose to
+  them on days 196 to 245 (by 2 to 7%), the smoothest period of the three, where nothing beats persistence. At H = 6 zero-shot
+  and persistence are never beaten in any period. The honest conclusion: persistence and zero-shot Chronos are a floor no model
+  falls far below in any period; the from-scratch models beat that floor at the long horizons in two periods of three and fall
+  below it in the third; fine-tuning Chronos never moves it by more than 3 to 5%. The report presents all three periods and the
+  figure `docs/figures/ex03_periods.png`; a single test split, any of the three, would have told a different story.
 
 ## Caveats the report must state
 
@@ -115,8 +126,10 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
 4. **The grid is larger than the interim report's 27 runs**: PatchTST point and the LSTM were added at every fraction and seed
    (46 cells). Every cell ran on one V100 so the SU figures are comparable; the grid cost 107.8 SU.
 5. **Chronos-T5-base was run at 5% (CF-03) and 100% (CF-06) only**, one seed each, as the proposal's optional item.
-6. **The second held-out period is 25 days** (fold 2, days 171 to 196) against 49 for the grid's test (days 196 to 245); the
-   from-scratch models ran three seeds on it, the Chronos variants are the grid's single-seed forecasts rescored. The two periods disagree on the ranking (above), so the report presents two
+6. **The extra held-out periods are 25 days each** (fold 2, days 171 to 196; fold 3, days 146 to 171) against 49 for the grid's
+   test (days 196 to 245); the from-scratch models ran three seeds on each, the Chronos variants on fold 2 are the grid's
+   single-seed forecasts rescored, and on fold 3 only zero-shot Chronos is valid. The from-scratch models also had less training
+   data there (146 and 121 days against 171). The two periods disagree on the ranking (above), so the report presents two
    periods, not one test.
 7. **The CF-06 rows are single runs.** The 200- and 500-step rows and the base 100% row are one seed each; the sweep checkpoints
    were scored twice, first with the filled context by mistake (`--context keep`) and then with the grid's `--context nan`, and
