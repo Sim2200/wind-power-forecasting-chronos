@@ -86,6 +86,17 @@ def weeks_of(period: str, output: Path, patv: np.ndarray, wspd: np.ndarray, vali
             "mase": mase, "weather": weather, "train": train}
 
 
+def _average_ranks(a: np.ndarray) -> np.ndarray:
+    """Ranks with ties given their mean rank, as Spearman's rho needs."""
+    order = np.argsort(a, kind="stable")
+    ranks = np.empty(len(a), dtype=float)
+    ranks[order] = np.arange(len(a), dtype=float)
+    for value in np.unique(a):
+        same = a == value
+        ranks[same] = ranks[same].mean()
+    return ranks
+
+
 def correlations(result: dict) -> dict:
     out = {}
     for model in ("patchtst_100", "lstm_100"):
@@ -98,7 +109,7 @@ def correlations(result: dict) -> dict:
                     ramp.append(weather["ramp_kw"])
                     wspd.append(weather["wspd_mean"])
             diff, ramp, wspd = map(np.asarray, (diff, ramp, wspd))
-            rank = lambda a: np.argsort(np.argsort(a))  # noqa: E731
+            rank = _average_ranks
             out[model][h] = {"n_weeks": len(diff),
                              "pearson_ramp": round(float(np.corrcoef(diff, ramp)[0, 1]), 3),
                              "spearman_ramp": round(float(np.corrcoef(rank(diff), rank(ramp))[0, 1]), 3),
