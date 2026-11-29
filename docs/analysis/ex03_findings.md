@@ -85,7 +85,7 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
   at every horizon, and only full fine-tuning at 100% edges zero-shot on test (−0.019 [−0.038, −0.001] at H = 64).
 - **The weeks are not uniform.** At H = 64 PatchTST beats zero-shot Chronos in weeks 4 and 6 and loses in weeks 1, 2, 3, 5
   and 7; at H = 36 it loses in six of the seven. Persistence wins weeks 1 and 2 at H = 36, the two most volatile weeks. The
-  reversal is not two bad weeks; it is the typical week, with the from-scratch models ahead only in the two calmest ones.
+  reversal is not two bad weeks; it is the typical week. The weeks zero-shot Chronos and persistence win most clearly are the two calmest (weeks 5 and 6, wind under 3.5 m/s); see the EX-05 regime analysis below.
 - **Second fold** (`scripts/analysis/folds.py`, `results/ds02_splits_fold2.json`, `configs/*_fold2.json`): the split moved back
   by 25 days, so days 171 to 196, the grid's validation months, become a test period. PatchTST and the LSTM are retrained on the
   first 146 days with early stopping on days 146 to 171; Chronos needs no retraining, since nothing of its was chosen on those
@@ -114,6 +114,27 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
   falls far below in any period; the from-scratch models beat that floor at the long horizons in two periods of three and fall
   below it in the third; fine-tuning Chronos never moves it by more than 3 to 5%. The report presents all three periods and the
   figure `docs/figures/ex03_periods.png`; a single test split, any of the three, would have told a different story.
+
+## EX-05: does the week's weather decide the winner?
+
+`scripts/analysis/regime.py` computes, for every week of the three held-out periods (15 weeks), the week's wind regime from
+the data (farm-mean wind speed, its spread, and the ramp rate: mean absolute change of farm-mean power per 10-minute step) next
+to the weekly MASE of PatchTST, the LSTM, zero-shot Chronos and persistence (`results/ex05_regime.json`,
+`docs/figures/ex05_regime.png`).
+
+- **The periods differ in volatility, and the training period is the most volatile.** Mean weekly ramp rate: 43 to 45 kW over
+  each training range, 32 kW on fold 3's test (days 146 to 171), 27 kW on fold 2's (171 to 196), 23 kW on the grid's test
+  (196 to 245). Mean wind speed is alike (5.3 to 5.4 m/s on every training range).
+- **The from-scratch models tend to win the volatile weeks and lose the calm ones.** At H = 64 they beat zero-shot in seven of
+  the eight weeks with a ramp rate above 27 kW and in three of the seven below 21 kW. Spearman correlation of the MASE
+  difference to zero-shot with the ramp rate: PatchTST -0.42, LSTM -0.40 at H = 64; -0.24 and -0.31 at H = 36. Wind speed on
+  its own correlates with nothing (|rho| <= 0.23).
+- **This is a tendency, not a rule.** The windiest grid-test week (ramp 39 kW, 7.0 m/s) is a loss by 0.08 to 0.12 for both
+  from-scratch models. The weather explains the sign of the reversal between periods (the grid's test months are the calmest
+  of the three), not every week.
+- The weekly figure's earlier reading, "the from-scratch models lead only in the calmest weeks", was wrong: weeks 5 and 6 of
+  the grid's test, the calmest (wind 3.3 and 2.7 m/s, ramp 12 to 13 kW), are the weeks zero-shot and persistence win most
+  clearly. The figure title and the sentence above are corrected.
 
 ## Caveats the report must state
 

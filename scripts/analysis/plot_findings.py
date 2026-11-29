@@ -1,7 +1,9 @@
 """The three figures behind the EX-03 "how solid is the reversal" section, drawn from the JSON files, no compute:
 docs/figures/ex03_weekly.png (test MASE per week at H = 36 and 64), ex03_bootstrap.png (paired bootstrap difference to zero-shot
 Chronos with its 95% interval, validation and test) and ex03_periods.png (MASE on the held-out periods: fold 3's test days 146 to
-171, fold 2's test days 171 to 196 and the grid's test days 196 to 245; a model is drawn where it has a valid score).
+171, fold 2's test days 171 to 196 and the grid's test days 196 to 245; a model is drawn where it has a valid score), plus
+ex05_regime.png (EX-05: the week's from-scratch minus zero-shot MASE difference against the week's farm ramp rate, every week
+of the three held-out periods, from results/ex05_regime.json).
 
     python scripts/analysis/plot_findings.py [--results results] [--figures docs/figures]
 """
@@ -72,7 +74,7 @@ def weekly(breakdown: dict, out: Path) -> None:
     axes[0].set_ylabel("test MASE (mean over seeds)", color=MUTED, fontsize=9)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=8.5, bbox_to_anchor=(0.5, -0.1))
-    fig.suptitle("Test MASE per week: the from-scratch models lead only in the calmest weeks", x=0.01, ha="left", fontsize=11, color=INK)
+    fig.suptitle("Test MASE per week: zero-shot Chronos and persistence win the calm weeks (5 and 6, wind under 3.5 m/s)", x=0.01, ha="left", fontsize=11, color=INK)
     fig.tight_layout(rect=(0, 0.08, 1, 0.94))
     fig.savefig(out, dpi=160, bbox_inches="tight")
     plt.close(fig)
@@ -169,6 +171,42 @@ def periods_figure(results: Path, out: Path) -> None:
     _LOG.info("-> %s", out)
 
 
+PERIOD_MARKERS = {"fold3_test": ("^", "fold 3 test (days 146 to 171)"), "fold2_test": ("s", "fold 2 test (days 171 to 196)"),
+                  "grid_test": ("o", "grid test (days 196 to 245)")}
+
+
+def regime_figure(regime: dict, out: Path) -> None:
+    """Weekly MASE difference to zero-shot against the week's ramp rate: colour is the model, marker shape the period."""
+    models = ("patchtst_100", "lstm_100")
+    fig, axes = plt.subplots(1, len(HORIZONS), figsize=(11, 4.0), sharey=True)
+    train_ramp = sum(rec["train"]["ramp_kw"] for rec in regime["periods"].values()) / len(regime["periods"])
+    for ax, h in zip(axes, HORIZONS):
+        for period, (marker, plabel) in PERIOD_MARKERS.items():
+            rec = regime["periods"][period]
+            ramp = [w["ramp_kw"] for w in rec["weather"]]
+            for model in models:
+                diff = [a - b for a, b in zip(rec["mase"][model][h], rec["mase"]["chronos_zeroshot"][h])]
+                ax.scatter(ramp, diff, s=55, marker=marker, color=COLORS[model], edgecolor="white", linewidth=0.8, zorder=3,
+                           label=f"{LABELS[model]}, {plabel}" if h == HORIZONS[0] else None)
+        ax.axhline(0, color=COLORS["chronos_zeroshot"], linestyle="--", linewidth=1.4)
+        ax.axvline(train_ramp, color=MUTED, linestyle=":", linewidth=1.2)
+        ax.annotate("training-period\nramp rate", (train_ramp, ax.get_ylim()[1] if ax.get_ylim()[1] > 0.1 else 0.15), xytext=(-4, -2),
+                    textcoords="offset points", ha="right", va="top", fontsize=8, color=MUTED)
+        corr = regime["correlations"]["patchtst_100"][h]["spearman_ramp"], regime["correlations"]["lstm_100"][h]["spearman_ramp"]
+        ax.set_title(f"H = {h}   (Spearman with ramp rate: PatchTST {corr[0]:+.2f}, LSTM {corr[1]:+.2f})", fontsize=10, color=INK, loc="left")
+        ax.set_xlabel("week's farm ramp rate: mean |change of farm-mean power| per 10 min (kW)", color=MUTED, fontsize=9)
+        _style(ax)
+    axes[0].set_ylabel("MASE difference to zero-shot Chronos\n(negative: from-scratch model better)", color=MUTED, fontsize=9)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=8, bbox_to_anchor=(0.5, -0.14))
+    fig.suptitle("Week by week over three held-out periods: the from-scratch models tend to beat zero-shot Chronos in volatile weeks "
+                 "and lose in calm ones (a tendency, not a rule)", x=0.01, ha="left", fontsize=10.5, color=INK)
+    fig.tight_layout(rect=(0, 0.1, 1, 0.94))
+    fig.savefig(out, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    _LOG.info("-> %s", out)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--results", default="results")
@@ -181,6 +219,9 @@ def main() -> None:
     weekly(breakdown, figures / "ex03_weekly.png")
     bootstrap(breakdown, figures / "ex03_bootstrap.png")
     periods_figure(results, figures / "ex03_periods.png")
+    regime_path = results / "ex05_regime.json"
+    if regime_path.exists():
+        regime_figure(json.loads(regime_path.read_text()), figures / "ex05_regime.png")
 
 
 if __name__ == "__main__":
