@@ -42,7 +42,8 @@ torchrun --standalone --nproc_per_node "$GPUS" "$CHRONOS_REPO/scripts/training/t
     --config "configs/${CFG}.yaml" --output-dir "output/chronos/${NAME}" --per-device-train-batch-size $((BATCH / GPUS)) ${SEED:+--seed $SEED} \
     || { echo "train.py failed"; exit 1; }
 TRAIN_SECONDS=$((SECONDS - T0))
-RUN=$(ls -d "output/chronos/${NAME}"/run-* | sort -V | tail -1)
+# the newest run that holds checkpoint-final: under torchrun a second rank can create an empty run-<n+1> directory
+RUN=$(ls -d "output/chronos/${NAME}"/run-*/checkpoint-final | sort -V | tail -1 | xargs dirname)
 echo "trained in ${TRAIN_SECONDS}s on $GPUS GPUs -> $RUN"
 [ "$EVAL" = "1" ] || exit 0
 
