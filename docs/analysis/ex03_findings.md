@@ -85,7 +85,7 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
   at every horizon, and only full fine-tuning at 100% edges zero-shot on test (−0.019 [−0.038, −0.001] at H = 64).
 - **The weeks are not uniform.** At H = 64 PatchTST beats zero-shot Chronos in weeks 4 and 6 and loses in weeks 1, 2, 3, 5
   and 7; at H = 36 it loses in six of the seven. Persistence wins weeks 1 and 2 at H = 36, the two most volatile weeks. The
-  reversal is not two bad weeks; it is the typical week, with the from-scratch models ahead only in the two calmest ones.
+  reversal is not two bad weeks; it is the typical week. The weeks zero-shot Chronos and persistence win most clearly are the two calmest (weeks 5 and 6, wind under 3.5 m/s); see the EX-05 regime analysis below.
 - **Second fold** (`scripts/analysis/folds.py`, `results/ds02_splits_fold2.json`, `configs/*_fold2.json`): the split moved back
   by 25 days, so days 171 to 196, the grid's validation months, become a test period. PatchTST and the LSTM are retrained on the
   first 146 days with early stopping on days 146 to 171; Chronos needs no retraining, since nothing of its was chosen on those
@@ -115,6 +115,48 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
   below it in the third; fine-tuning Chronos never moves it by more than 3 to 5%. The report presents all three periods and the
   figure `docs/figures/ex03_periods.png`; a single test split, any of the three, would have told a different story.
 
+## EX-05: does the week's weather decide the winner?
+
+`scripts/analysis/regime.py` computes, for every week of the three held-out periods (15 weeks), the week's wind regime from
+the data (farm-mean wind speed, its spread, and the ramp rate: mean absolute change of farm-mean power per 10-minute step) next
+to the weekly MASE of PatchTST, the LSTM, zero-shot Chronos and persistence (`results/ex05_regime.json`,
+`docs/figures/ex05_regime.png`).
+
+- **The periods differ in volatility, and the training period is the most volatile.** Mean weekly ramp rate: 43 to 45 kW over
+  each training range, 32 kW on fold 3's test (days 146 to 171), 27 kW on fold 2's (171 to 196), 23 kW on the grid's test
+  (196 to 245). Mean wind speed is alike (5.3 to 5.4 m/s on every training range).
+- **The from-scratch models tend to win the volatile weeks and lose the calm ones.** At H = 64 they beat zero-shot in seven of
+  the eight weeks with a ramp rate above 27 kW and in three of the seven below 21 kW. Spearman correlation of the MASE
+  difference to zero-shot with the ramp rate: PatchTST -0.42, LSTM -0.40 at H = 64; -0.24 and -0.31 at H = 36. Wind speed on
+  its own correlates with nothing (|rho| <= 0.23).
+- **This is a tendency, not a rule.** The windiest grid-test week (ramp 39 kW, 7.0 m/s) is a loss by 0.08 to 0.12 for both
+  from-scratch models. The weather explains the sign of the reversal between periods (the grid's test months are the calmest
+  of the three), not every week.
+- The weekly figure's earlier reading, "the from-scratch models lead only in the calmest weeks", was wrong: weeks 5 and 6 of
+  the grid's test, the calmest (wind 3.3 and 2.7 m/s, ramp 12 to 13 kW), are the weeks zero-shot and persistence win most
+  clearly. The figure title and the sentence above are corrected.
+
+## EX-05: seeds for the single-seed rows, and the spatial k sweep
+
+- **Per-horizon pilot heads (PT-03), three seeds.** H = 6 head 0.275 ± 0.002, H = 36 head 0.571 ± 0.003 on validation
+  against 0.273 ± 0.004 / 0.573 ± 0.005 for the shared 64-step head trained with the same lr 1e-4 recipe (test 0.267 ± 0.002 /
+  0.521 ± 0.009 against 0.270 ± 0.003 / 0.524 ± 0.004). The dedicated heads sit within one std of the shared head: the pilot's
+  conclusion stands with seeds (`results/pt03_100pct_h{6,36}_seeds.json`).
+- **Step sweep (CF-06), three seeds for 200 and 500 steps.** Seeds 2022 and 2023 match seed 2021 to within 0.001 at every horizon
+  (200 steps: 0.702 ± 0.000 at H = 64 on validation, 0.611 ± 0.000 on test; 500 steps: 0.710 ± 0.001, 0.635 ± 0.000). The sweep's
+  reading is unchanged and the Chronos seed caveat is confirmed: the fine-tune seeds measure noise, not recipe
+  (`results/chronos_ft_5pct_lr1e-5_nan_{200,500}_seeds.json`).
+- **Chronos-T5-base 100% fine-tune, three seeds (2 V100s each).** 0.261 ± 0.000 / 0.587 ± 0.001 / 0.697 ± 0.000 on validation and
+  0.233 ± 0.000 / 0.457 ± 0.001 / 0.568 ± 0.001 on test: the three seeds agree to 0.001, so the base model's 3 to 5% test gain over
+  its own zero-shot at H = 36 and 64 is not a seed accident (`results/chronos_ft_base_100pct_nan_g2_seeds.json`; the seed-2022
+  checkpoint was rescored in its own job after the DDP launcher left an empty second run directory that the first scoring pass
+  picked up, fixed in `chronos_ft_ddp.sbatch`).
+- **Spatial PatchTST, k = 2 / 4 / 8 nearest turbines, three seeds each.** Validation 0.275 ± 0.002 / 0.552 ± 0.003 / 0.625 ± 0.003
+  (k = 2), 0.280 ± 0.003 / 0.553 ± 0.005 / 0.627 ± 0.004 (k = 4), 0.277 ± 0.005 / 0.554 ± 0.004 / 0.628 ± 0.008 (k = 8) against plain
+  PatchTST 0.273 / 0.551 / 0.628; test 0.264 / 0.509 / 0.608, 0.266 / 0.505 / 0.602, 0.265 / 0.514 / 0.610 against 0.265 / 0.506 /
+  0.602. No k beats the plain model beyond seed noise at any horizon, and training time grows with k (500, 1030 and 2790 s per
+  run): the centre turbine's own two days carry what its neighbours would add (`results/pt05_spatial_100pct_k{2,4,8}_seeds.json`).
+
 ## Caveats the report must state
 
 1. **Validation and test disagree on the ranking** (RQ1). Both are reported; nothing was tuned on test.
@@ -125,13 +167,13 @@ draws the three figures of this section from the JSON files: `docs/figures/ex03_
    shortest horizon the last value is the forecast to beat, and on the test months nothing beats it.
 4. **The grid is larger than the interim report's 27 runs**: PatchTST point and the LSTM were added at every fraction and seed
    (46 cells). Every cell ran on one V100 so the SU figures are comparable; the grid cost 107.8 SU.
-5. **Chronos-T5-base was run at 5% (CF-03) and 100% (CF-06) only**, one seed each, as the proposal's optional item.
+5. **Chronos-T5-base was run at 5% (CF-03) and 100% (CF-06) only**, as the proposal's optional item; the 100% fine-tune has three seeds since EX-05, the zero-shot and 5% rows one run each.
 6. **The extra held-out periods are 25 days each** (fold 2, days 171 to 196; fold 3, days 146 to 171) against 49 for the grid's
    test (days 196 to 245); the from-scratch models ran three seeds on each, the Chronos variants on fold 2 are the grid's
    single-seed forecasts rescored, and on fold 3 only zero-shot Chronos is valid. The from-scratch models also had less training
    data there (146 and 121 days against 171). The three periods disagree on the ranking (above), so the report presents all
    three, not one test.
-7. **The CF-06 rows are single runs.** The 200- and 500-step rows and the base 100% row are one seed each; the sweep checkpoints
+7. **The CF-06 rows have three seeds since EX-05** (std at most 0.001 for the step sweep); the sweep checkpoints
    were scored twice, first with the filled context by mistake (`--context keep`) and then with the grid's `--context nan`, and
    the tables carry the second scoring. Their SU per run is the rescoring job plus the training time shown.
 8. **PatchTST point versus quantile.** The point head (MSE) is worse than the quantile head's median at every fraction on

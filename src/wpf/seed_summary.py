@@ -72,10 +72,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Mean and std of the shared metrics over seed runs.")
     ap.add_argument("records", nargs="+", help="run records written by wpf.train_sdwpf")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--seeds", type=int, nargs="+", help="one seed per record, for chronos_eval records whose training YAML seed was overridden on the command line")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     records = [json.loads(Path(p).read_text()) for p in a.records]
-    result = {"runs": a.records, **summarize(records)}
+    result = {"runs": a.records, **summarize(records, seeds=a.seeds)}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(result, indent=2) + "\n")
     _LOG.info("wrote %s", a.out)

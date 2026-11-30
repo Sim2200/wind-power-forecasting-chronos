@@ -4,6 +4,7 @@
 #   CFG=chronos_ft_base_scaling GPUS=1 sbatch --gres=gpu:v100:1 slurm/chronos_ft_ddp.sbatch     (timing, 200 steps)
 #   CFG=chronos_ft_base_scaling GPUS=2 sbatch --gres=gpu:v100:2 slurm/chronos_ft_ddp.sbatch
 #   CFG=chronos_ft_base_5pct_nan GPUS=2 sbatch --gres=gpu:v100:2 slurm/chronos_ft_ddp.sbatch    (accuracy run)
+#   CFG=chronos_ft_base_100pct_nan GPUS=2 SEED=2022 sbatch --gres=gpu:v100:2 slurm/chronos_ft_ddp.sbatch  (seed override: NAME gets _s<SEED>)
 # --gres on the command line must match GPUS. The config's per_device_train_batch_size is read as the effective batch
 # (32) and passed to train.py as 32 / GPUS per GPU, so the effective batch and max_steps (optimizer steps) are the same
 # on any GPU count. NAME (default <CFG>_g<GPUS>) names output/chronos/<NAME> (training), output/<NAME>.json (record) and
@@ -25,7 +26,7 @@ export HF_HUB_OFFLINE=1
 
 CFG="${CFG:-chronos_ft_base_scaling}"
 GPUS="${GPUS:-2}"
-NAME="${NAME:-${CFG}_g${GPUS}}"
+NAME="${NAME:-${CFG}_g${GPUS}${SEED:+_s$SEED}}"
 EVAL="${EVAL:-1}"
 PERIODS="${PERIODS:-val}"  # PERIODS="val test" adds the one test pass
 CHRONOS_REPO="${CHRONOS_REPO:-$HOME/scratch.msml612/chronos-forecasting}"
@@ -38,10 +39,11 @@ echo "effective batch $BATCH, $((BATCH / GPUS)) per GPU"
 
 T0=$SECONDS
 torchrun --standalone --nproc_per_node "$GPUS" "$CHRONOS_REPO/scripts/training/train.py" \
-    --config "configs/${CFG}.yaml" --output-dir "output/chronos/${NAME}" --per-device-train-batch-size $((BATCH / GPUS)) \
+    --config "configs/${CFG}.yaml" --output-dir "output/chronos/${NAME}" --per-device-train-batch-size $((BATCH / GPUS)) ${SEED:+--seed $SEED} \
     || { echo "train.py failed"; exit 1; }
 TRAIN_SECONDS=$((SECONDS - T0))
-RUN=$(ls -d "output/chronos/${NAME}"/run-* | sort -V | tail -1)
+# the newest run that holds checkpoint-final: under torchrun a second rank can create an empty run-<n+1> directory
+RUN=$(ls -d "output/chronos/${NAME}"/run-*/checkpoint-final | sort -V | tail -1 | xargs dirname)
 echo "trained in ${TRAIN_SECONDS}s on $GPUS GPUs -> $RUN"
 [ "$EVAL" = "1" ] || exit 0
 

@@ -1,0 +1,72 @@
+{
+  "model": "output/chronos/chronos_ft_5pct_lr1e-5_nan_200_s2023/run-0/checkpoint-final",
+  "context": "nan",
+  "periods": [
+    "val",
+    "test"
+  ],
+  "num_samples": 20,
+  "parameters": {
+    "total": 46154240,
+    "trainable": 46154240
+  },
+  "device": "cuda",
+  "gpu": "Tesla V100-SXM2-32GB",
+  "slurm_job_id": "24319310",
+  "train_seconds": 50.0,
+  "train_config": "configs/chronos_ft_5pct_lr1e-5_nan_200.yaml",
+  "train_info": null,
+  "inference_seconds": 1230.8,
+  "val": {
+    "6": {
+      "mae": 110.50415331914598,
+      "rmse": 184.66974990535942,
+      "mase": 0.26385965122738286,
+      "mase_turbines": 134,
+      "n_valid": 57879,
+      "wql": 0.2298914079755445
+    },
+    "36": {
+      "mae": 249.8054499588816,
+      "rmse": 390.9354554662115,
+      "mase": 0.5957817925550078,
+      "mase_turbines": 134,
+      "n_valid": 345159,
+      "wql": 0.5192402841910485
+    },
+    "64": {
+      "mae": 294.74230481499995,
+      "rmse": 441.6937578195283,
+      "mase": 0.7016900123570916,
+      "mase_turbines": 134,
+      "n_valid": 616900,
+      "wql": 0.610186744468584
+    }
+  },
+  "test": {
+    "6": {
+      "mae": 99.6007234376452,
+      "rmse": 161.43429269164037,
+      "mase": 0.23944619000263342,
+      "mase_turbines": 134,
+      "n_valid": 111463,
+      "wql": 0.19027761143874056
+    },
+    "36": {
+      "mae": 204.1554408146997,
+      "rmse": 312.08255247744364,
+      "mase": 0.48676391503510436,
+      "mase_turbines": 134,
+      "n_valid": 692237,
+      "wql": 0.379792848279813
+    },
+    "64": {
+      "mae": 256.3031031229107,
+      "rmse": 385.36228336724633,
+      "mase": 0.6103107852229567,
+      "mase_turbines": 134,
+      "n_valid": 1230308,
+      "wql": 0.4752258164991128
+    }
+  }
+}
