@@ -171,8 +171,8 @@ to the weekly MASE of PatchTST, the LSTM, zero-shot Chronos and persistence (`re
 6. **The extra held-out periods are 25 days each** (fold 2, days 171 to 196; fold 3, days 146 to 171) against 49 for the grid's
    test (days 196 to 245); the from-scratch models ran three seeds on each, the Chronos variants on fold 2 are the grid's
    single-seed forecasts rescored, and on fold 3 only zero-shot Chronos is valid. The from-scratch models also had less training
-   data there (146 and 121 days against 171). The two periods disagree on the ranking (above), so the report presents two
-   periods, not one test.
+   data there (146 and 121 days against 171). The three periods disagree on the ranking (above), so the report presents all
+   three, not one test.
 7. **The CF-06 rows have three seeds since EX-05** (std at most 0.001 for the step sweep); the sweep checkpoints
    were scored twice, first with the filled context by mistake (`--context keep`) and then with the grid's `--context nan`, and
    the tables carry the second scoring. Their SU per run is the rescoring job plus the training time shown.
