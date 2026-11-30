@@ -20,11 +20,14 @@ def test_rows_cover_the_grid_and_the_baselines():
     assert zero["n_runs"] == 1 and zero["train_seconds"] is None and zero["val"]["6"]["mase"]["std"] is None
     point = next(r for r in rows if r["model"] == "patchtst_point" and r["pct"] == 5)
     assert "wql" not in point["val"]["6"]
-    for key in (("chronos_base_ft", 100), ("chronos_ft_200", 5), ("chronos_ft_500", 5)):  # CF-06 single-seed rows
+    for key in (("chronos_base_ft", 100), ("chronos_ft_200", 5), ("chronos_ft_500", 5)):  # CF-06 rows, three seeds since EX-05
         assert key in keys
     base100 = next(r for r in rows if r["model"] == "chronos_base_ft" and r["pct"] == 100)
-    assert base100["gpus"] == 2 and base100["n_runs"] == 1 and "test" in base100
-    assert next(r for r in rows if r["model"] == "chronos_ft_200")["gpus"] == 1
+    assert base100["gpus"] == 2 and base100["n_runs"] == 3 and base100["test"]["64"]["mase"]["n"] == 3
+    step200 = next(r for r in rows if r["model"] == "chronos_ft_200")
+    assert step200["gpus"] == 1 and step200["n_runs"] == 3 and step200["val"]["64"]["mase"]["std"] is not None
+    base5 = next(r for r in rows if r["model"] == "chronos_base_ft" and r["pct"] == 5)
+    assert base5["n_runs"] == 1 and base5["val"]["64"]["mase"]["std"] is None
 
 
 def test_fmt_and_tables():
@@ -49,5 +52,6 @@ def test_report_has_every_section(tmp_path):
         assert section in text
     assert "107.8 SU for 46 runs" in text
     per_horizon = next(r for r in rows if r["model"] == "patchtst_per_horizon")
-    assert set(per_horizon["val"]) == {"6", "36"} and per_horizon["train_su"] is None
+    assert set(per_horizon["val"]) == {"6", "36"} and per_horizon["train_su"] is None and per_horizon["n_runs"] == 3
+    assert next(r for r in rows if r["model"] == "patchtst_shared_lr1e-4")["val"]["64"]["mase"]["n"] == 3
     assert next(r for r in rows if r["model"] == "patchtst" and r["pct"] == 100)["train_su"] > 0

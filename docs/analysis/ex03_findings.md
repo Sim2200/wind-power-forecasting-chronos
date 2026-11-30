@@ -136,6 +136,27 @@ to the weekly MASE of PatchTST, the LSTM, zero-shot Chronos and persistence (`re
   the grid's test, the calmest (wind 3.3 and 2.7 m/s, ramp 12 to 13 kW), are the weeks zero-shot and persistence win most
   clearly. The figure title and the sentence above are corrected.
 
+## EX-05: seeds for the single-seed rows, and the spatial k sweep
+
+- **Per-horizon pilot heads (PT-03), three seeds.** H = 6 head 0.275 ± 0.002, H = 36 head 0.571 ± 0.003 on validation
+  against 0.273 ± 0.004 / 0.573 ± 0.005 for the shared 64-step head trained with the same lr 1e-4 recipe (test 0.267 ± 0.002 /
+  0.521 ± 0.009 against 0.270 ± 0.003 / 0.524 ± 0.004). The dedicated heads sit within one std of the shared head: the pilot's
+  conclusion stands with seeds (`results/pt03_100pct_h{6,36}_seeds.json`).
+- **Step sweep (CF-06), three seeds for 200 and 500 steps.** Seeds 2022 and 2023 match seed 2021 to within 0.001 at every horizon
+  (200 steps: 0.702 ± 0.000 at H = 64 on validation, 0.611 ± 0.000 on test; 500 steps: 0.710 ± 0.001, 0.635 ± 0.000). The sweep's
+  reading is unchanged and the Chronos seed caveat is confirmed: the fine-tune seeds measure noise, not recipe
+  (`results/chronos_ft_5pct_lr1e-5_nan_{200,500}_seeds.json`).
+- **Chronos-T5-base 100% fine-tune, three seeds (2 V100s each).** 0.261 ± 0.000 / 0.587 ± 0.001 / 0.697 ± 0.000 on validation and
+  0.233 ± 0.000 / 0.457 ± 0.001 / 0.568 ± 0.001 on test: the three seeds agree to 0.001, so the base model's 3 to 5% test gain over
+  its own zero-shot at H = 36 and 64 is not a seed accident (`results/chronos_ft_base_100pct_nan_g2_seeds.json`; the seed-2022
+  checkpoint was rescored in its own job after the DDP launcher left an empty second run directory that the first scoring pass
+  picked up, fixed in `chronos_ft_ddp.sbatch`).
+- **Spatial PatchTST, k = 2 / 4 / 8 nearest turbines, three seeds each.** Validation 0.275 ± 0.002 / 0.552 ± 0.003 / 0.625 ± 0.003
+  (k = 2), 0.280 ± 0.003 / 0.553 ± 0.005 / 0.627 ± 0.004 (k = 4), 0.277 ± 0.005 / 0.554 ± 0.004 / 0.628 ± 0.008 (k = 8) against plain
+  PatchTST 0.273 / 0.551 / 0.628; test 0.264 / 0.509 / 0.608, 0.266 / 0.505 / 0.602, 0.265 / 0.514 / 0.610 against 0.265 / 0.506 /
+  0.602. No k beats the plain model beyond seed noise at any horizon, and training time grows with k (500, 1030 and 2790 s per
+  run): the centre turbine's own two days carry what its neighbours would add (`results/pt05_spatial_100pct_k{2,4,8}_seeds.json`).
+
 ## Caveats the report must state
 
 1. **Validation and test disagree on the ranking** (RQ1). Both are reported; nothing was tuned on test.
@@ -146,13 +167,13 @@ to the weekly MASE of PatchTST, the LSTM, zero-shot Chronos and persistence (`re
    shortest horizon the last value is the forecast to beat, and on the test months nothing beats it.
 4. **The grid is larger than the interim report's 27 runs**: PatchTST point and the LSTM were added at every fraction and seed
    (46 cells). Every cell ran on one V100 so the SU figures are comparable; the grid cost 107.8 SU.
-5. **Chronos-T5-base was run at 5% (CF-03) and 100% (CF-06) only**, one seed each, as the proposal's optional item.
+5. **Chronos-T5-base was run at 5% (CF-03) and 100% (CF-06) only**, as the proposal's optional item; the 100% fine-tune has three seeds since EX-05, the zero-shot and 5% rows one run each.
 6. **The extra held-out periods are 25 days each** (fold 2, days 171 to 196; fold 3, days 146 to 171) against 49 for the grid's
    test (days 196 to 245); the from-scratch models ran three seeds on each, the Chronos variants on fold 2 are the grid's
    single-seed forecasts rescored, and on fold 3 only zero-shot Chronos is valid. The from-scratch models also had less training
    data there (146 and 121 days against 171). The two periods disagree on the ranking (above), so the report presents two
    periods, not one test.
-7. **The CF-06 rows are single runs.** The 200- and 500-step rows and the base 100% row are one seed each; the sweep checkpoints
+7. **The CF-06 rows have three seeds since EX-05** (std at most 0.001 for the step sweep); the sweep checkpoints
    were scored twice, first with the filled context by mistake (`--context keep`) and then with the grid's `--context nan`, and
    the tables carry the second scoring. Their SU per run is the rescoring job plus the training time shown.
 8. **PatchTST point versus quantile.** The point head (MSE) is worse than the quantile head's median at every fraction on
