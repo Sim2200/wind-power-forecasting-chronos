@@ -51,3 +51,23 @@ def test_window_metrics_use_valid_steps_and_the_scale():
     assert m["64"]["n_valid"] == 61 and m["64"]["mase"] == 2.0
     assert np.isnan(forecast_one.window_metrics(pred, target, np.zeros(64, bool), 5.0)["6"]["mae"])
     assert np.isnan(forecast_one.window_metrics(pred, target, valid, np.nan)["6"]["mase"])
+
+
+class FlatPipeline:
+    """Every quantile of every step = the last non-NaN context value: a persistence forecast with a band of width 0."""
+
+    def predict_quantiles(self, inputs, prediction_length, quantile_levels, num_samples=None):
+        import torch
+
+        last = torch.stack([row[~torch.isnan(row)][-1] for row in inputs])
+        q = last[:, None, None].expand(-1, prediction_length, len(quantile_levels))
+        return q, q.mean(-1)
+
+
+def test_sweep_counts_windows_and_ties_with_persistence(data, capsys):
+    pytest.importorskip("torch")
+    patv, valid, split = data
+    r = forecast_one.sweep(FlatPipeline(), patv, valid, split, 1, 7, scale=50.0, batch_size=3)
+    assert r["windows"] == 7 and r["chronos_wins"] + r["persistence_wins"] == 7
+    assert r["chronos_mase"] == pytest.approx(r["persistence_mase"])  # same forecast, same score
+    assert capsys.readouterr().out.count("\n") >= 1 + 3  # header + one tally line per batch

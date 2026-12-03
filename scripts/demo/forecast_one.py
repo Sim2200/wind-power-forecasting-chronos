@@ -15,7 +15,11 @@ Technical decisions:
 - The model runs on CPU in fp32: chronos-t5-small needs about 2 s for one window on a laptop. The checkpoint
   must be in the Hugging Face cache or downloadable (about 190 MB on first use).
 
+`--sweep N` then scores N evenly spaced test origins of the same turbine with a running Chronos-versus-persistence
+tally, so the audience watches the one-window win average out to the farm-wide tie.
+
 Usage:
+    python scripts/demo/forecast_one.py --turbine 76 --origin-index 56 --sweep 30
     python scripts/demo/forecast_one.py --turbine 76 --origin-index 56 --out output/demo_forecast.png
     python scripts/demo/forecast_one.py --model amazon/chronos-t5-tiny   # faster, weaker
 """
@@ -71,6 +75,37 @@ def window_metrics(pred: np.ndarray, target: np.ndarray, valid: np.ndarray, scal
     return out
 
 
+def sweep(pipeline, patv: np.ndarray, valid: np.ndarray, split: splits.Split, turbine: int, n: int, scale: float,
+          period: str = "test", batch_size: int = 5) -> dict[str, float]:
+    """Score `n` evenly spaced shared origins of one turbine, printing a running tally after every batch.
+
+    Returns the mean MASE at the longest horizon for Chronos and persistence and the count of windows each wins.
+    """
+    _LOG.debug("turbine=%d n=%d period='%s'", turbine, n, period)
+    origins = splits.eval_origins(split, period)
+    picks = np.unique(np.linspace(0, len(origins) - 1, n).round().astype(int))
+    horizon = max(splits.HORIZONS)
+    x, y = splits.windows_at(patv[turbine : turbine + 1], origins[picks], horizon)
+    _, m = splits.windows_at(valid[turbine : turbine + 1], origins[picks], horizon)
+    x, y, m = x[0].astype(np.float32), y[0], m[0]
+    chronos, pers, wins = [], [], [0, 0]
+    print(f"\n{'windows':>8s}{'Chronos MASE':>14s}{'persist. MASE':>15s}{'Chronos wins':>14s}")
+    for i in range(0, len(picks), batch_size):
+        _, median = chronos_eval.forecast(pipeline, x[i : i + batch_size], horizon=horizon, batch_size=batch_size)
+        for j, med in enumerate(median):
+            k = i + j
+            if not m[k].any():
+                continue
+            c = window_metrics(med.astype(np.float64), y[k], m[k], scale)[str(horizon)]["mase"]
+            q = window_metrics(persistence(x[k], horizon), y[k], m[k], scale)[str(horizon)]["mase"]
+            chronos.append(c)
+            pers.append(q)
+            wins[0 if c < q else 1] += 1
+        print(f"{len(chronos):8d}{np.nanmean(chronos):14.3f}{np.nanmean(pers):15.3f}{wins[0]:8d} of {len(chronos)}", flush=True)
+    return {"windows": len(chronos), "chronos_mase": float(np.nanmean(chronos)), "persistence_mase": float(np.nanmean(pers)),
+            "chronos_wins": wins[0], "persistence_wins": wins[1]}
+
+
 def reference_rows(root: Path = Path(".")) -> dict[str, dict[str, dict[str, float]]]:
     """Farm-wide test metrics from the committed result files, where present."""
     rows = {}
@@ -121,6 +156,7 @@ def main() -> None:
     ap.add_argument("--splits", default="results/ds02_splits.json")
     ap.add_argument("--out", type=Path, default=Path("output/demo_forecast.png"))
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--sweep", type=int, default=0, help="after the one window, score this many test origins of the turbine with a running tally")
     ap.add_argument("--seed", type=int, default=0, help="Chronos draws 20 sample paths; the seed makes the run repeatable")
     a = ap.parse_args()
     torch.manual_seed(a.seed)
@@ -166,6 +202,12 @@ def main() -> None:
 
     plot(w, q, pers, a.turbine, a.out)
     print(f"\nfigure -> {a.out}")
+    if a.sweep:
+        print(f"\nsweep: {a.sweep} {a.period} origins of turbine {a.turbine}, H = {max(splits.HORIZONS)}, running mean MASE")
+        t3 = time.time()
+        r = sweep(pipeline, patv, valid, split, row, a.sweep, scale, a.period)
+        print(f"{r['windows']} windows in {time.time() - t3:.0f} s: Chronos {r['chronos_mase']:.3f}, persistence {r['persistence_mase']:.3f}; "
+              f"Chronos wins {r['chronos_wins']}, persistence wins {r['persistence_wins']}")
 
 
 if __name__ == "__main__":
