@@ -55,3 +55,17 @@ def test_report_has_every_section(tmp_path):
     assert set(per_horizon["val"]) == {"6", "36"} and per_horizon["train_su"] is None and per_horizon["n_runs"] == 3
     assert next(r for r in rows if r["model"] == "patchtst_shared_lr1e-4")["val"]["64"]["mase"]["n"] == 3
     assert next(r for r in rows if r["model"] == "patchtst" and r["pct"] == 100)["train_su"] > 0
+
+
+def test_training_rows_and_table():
+    rows = grid_report.training_rows(RESULTS)
+    assert [(r["model"], r["pct"]) for r in rows] == [(m, p) for m in grid_report.FROM_SCRATCH + grid_report.CHRONOS_TRAINED for p in grid.FRACTIONS]
+    pt = next(r for r in rows if r["model"] == "patchtst" and r["pct"] == 100)
+    assert pt["n_runs"] == 3 and pt["lr"] == 3e-5 and pt["windows_per_epoch"] == 529_491 and pt["stride"] == 6
+    assert pt["best_epoch"] == (1, 1) and pt["epochs_run"] == (6, 6) and pt["steps"] is None
+    ft = next(r for r in rows if r["model"] == "chronos_ft" and r["pct"] == 5)
+    assert ft["steps"] == 1000 and ft["lr"] == 1e-5 and ft["batch"] == 32 and ft["best_epoch"] is None
+    table = grid_report.training_table(rows)
+    assert "| PatchTST (quantile) | 100% | Adam | 3e-05 | constant 2 epochs, then x0.9 per epoch | 128 | pinball, 9 quantiles | 529,491 (6) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 |" in table
+    assert "| Chronos-small, full fine-tune | 5% | AdamW (HF Trainer) | 1e-05 | linear decay to 0 | 32 |" in table
+    assert "## Training process" in grid_report.report(grid_report.rows(RESULTS), 107.8, rows)

@@ -210,3 +210,25 @@ SU per run is the whole job (training plus scoring the validation and test windo
 | PatchTST (quantile), shared head, same recipe (PT-03, lr 1e-4) | 100% | 3 | – | – | 1 | 3.06M | – | – | 0.661 ± 0.007 | 0.625 ± 0.002 |
 | Persistence | – | 1 | 0.00 | 0.00 | 0 | 0 | – | – | 0.724 | 0.564 |
 | Seasonal naive (1 day) | – | 1 | 0.00 | 0.00 | 0 | 0 | – | – | 0.953 | 1.076 |
+
+## Training process
+
+How each trained model was fitted (EX-06). The from-scratch models see every window of their training fraction once per epoch and keep the epoch with the lowest validation loss on the shared windows; kept epoch, epochs run and train seconds are the range over seeds 2021, 2022, 2023. The Chronos fine-tunes run a fixed number of steps on sampled windows, the paper's recipe at lr 1e-5 (the paper's 1e-3 damaged the pretrained model on this data, 5000 steps was worse than 1000, see CF-01 and CF-06). Per-epoch curves: `docs/figures/ex03_training_curves.png` (`scripts/analysis/plot_training_curves.py`).
+
+| model | train data | optimizer | lr | schedule | batch | loss | windows per epoch (stride) | steps | stopping rule | kept epoch | epochs run | train s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PatchTST (quantile) | 5% | Adam | 3e-05 | constant 2 epochs, then x0.9 per epoch | 128 | pinball, 9 quantiles | 116,166 (1) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 | 56-57 |
+| PatchTST (quantile) | 25% | Adam | 3e-05 | constant 2 epochs, then x0.9 per epoch | 128 | pinball, 9 quantiles | 386,232 (2) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 | 186-187 |
+| PatchTST (quantile) | 100% | Adam | 3e-05 | constant 2 epochs, then x0.9 per epoch | 128 | pinball, 9 quantiles | 529,491 (6) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 | 253-255 |
+| PatchTST (point) | 5% | Adam | 3e-05 | constant 2 epochs, then x0.9 per epoch | 128 | MSE | 116,166 (1) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 | 54 |
+| PatchTST (point) | 25% | Adam | 3e-05 | constant 2 epochs, then x0.9 per epoch | 128 | MSE | 386,232 (2) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 | 176-177 |
+| PatchTST (point) | 100% | Adam | 3e-05 | constant 2 epochs, then x0.9 per epoch | 128 | MSE | 529,491 (6) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 | 243-245 |
+| LSTM | 5% | Adam | 0.0001 | constant 2 epochs, then x0.9 per epoch | 128 | pinball, 9 quantiles | 116,166 (1) | – | best val loss, patience 5, cap 30 epochs | 1 | 6 | 62-63 |
+| LSTM | 25% | Adam | 0.0001 | constant 2 epochs, then x0.9 per epoch | 128 | pinball, 9 quantiles | 386,232 (2) | – | best val loss, patience 5, cap 30 epochs | 1-2 | 6-7 | 201-234 |
+| LSTM | 100% | Adam | 0.0001 | constant 2 epochs, then x0.9 per epoch | 128 | pinball, 9 quantiles | 529,491 (6) | – | best val loss, patience 5, cap 30 epochs | 1-3 | 6-8 | 274-364 |
+| Chronos-small, full fine-tune | 5% | AdamW (HF Trainer) | 1e-05 | linear decay to 0 | 32 | cross-entropy over Chronos tokens | – | 1000 | fixed 1000 steps, last checkpoint kept | – | – | 211-216 |
+| Chronos-small, full fine-tune | 25% | AdamW (HF Trainer) | 1e-05 | linear decay to 0 | 32 | cross-entropy over Chronos tokens | – | 1000 | fixed 1000 steps, last checkpoint kept | – | – | 209-216 |
+| Chronos-small, full fine-tune | 100% | AdamW (HF Trainer) | 1e-05 | linear decay to 0 | 32 | cross-entropy over Chronos tokens | – | 1000 | fixed 1000 steps, last checkpoint kept | – | – | 206-209 |
+| Chronos-small, LoRA r8 | 5% | AdamW (HF Trainer) | 1e-05 | linear decay to 0 | 32 | cross-entropy over Chronos tokens | – | 1000 | fixed 1000 steps, last checkpoint kept | – | – | 193-207 |
+| Chronos-small, LoRA r8 | 25% | AdamW (HF Trainer) | 1e-05 | linear decay to 0 | 32 | cross-entropy over Chronos tokens | – | 1000 | fixed 1000 steps, last checkpoint kept | – | – | 193-194 |
+| Chronos-small, LoRA r8 | 100% | AdamW (HF Trainer) | 1e-05 | linear decay to 0 | 32 | cross-entropy over Chronos tokens | – | 1000 | fixed 1000 steps, last checkpoint kept | – | – | 193-196 |
