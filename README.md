@@ -38,7 +38,11 @@ MASE, mean over three seeds; 1.0 means "as good as repeating yesterday". The ful
 | Metrics | MASE, WQL and MAE at 1 h, 6 h and 10.7 h ahead on identical forecast origins, paired bootstrap intervals, cost in Slurm service units. |
 | Compute | 46-cell grid as one Slurm array on UMD's Zaratan V100s, about 108 SU. |
 
-## Quick start
+## Reproduce
+
+Everything in the report comes from `scripts/reproduce.sh`. The committed `results/` hold the grid of 2026-11-19 to 2026-11-23, so without a GPU you can check that the tables and figures follow from them; with Zaratan you can re-run the experiments themselves.
+
+**On a laptop (no GPU, about a minute):**
 
 ```bash
 git clone https://github.com/Sim2200/wind-power-forecasting-chronos
@@ -46,25 +50,28 @@ cd wind-power-forecasting-chronos
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt torch matplotlib && pip install -e .
 
-bash scripts/reproduce.sh verify     # tests, then tables and figures rebuilt from results/ and compared
-python scripts/demo/forecast_one.py --turbine 76 --origin-index 56 --sweep 30   # zero-shot Chronos on one window, laptop CPU
+bash scripts/reproduce.sh verify
 ```
 
-Intel Macs: `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `transformers>=4.56`.
+`verify` runs the test suite, rebuilds every metric table and figure from `results/` into a temporary directory and compares them with the committed `docs/analysis/ex03_tables.md` and `docs/figures/`. It ends with `verify: OK`. Intel Macs need `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `transformers>=4.56`.
 
-## Reproducing the report
+The live demo runs on the same setup: zero-shot Chronos on one turbine window, scored against persistence, about ten seconds on a laptop CPU.
 
-`scripts/reproduce.sh` is the pipeline behind every number in the report. The committed `results/` are the grid of 2026-11-19 to 2026-11-23, so the tables and figures can be rebuilt and checked without a GPU, and the experiments re-run on Zaratan.
+```bash
+python scripts/demo/forecast_one.py --turbine 76 --origin-index 56 --sweep 30
+```
+
+**From raw data (Zaratan):** the same script has four more stages that redo the experiments. Run `bash scripts/setup_env.sh` once first; [docs/zaratan_setup.md](docs/zaratan_setup.md) covers login, allocation and the smoke test.
 
 | stage | where | what it does | time |
 |---|---|---|---|
-| `reproduce.sh data` | laptop or Zaratan | download SDWPF (1.0 GB, checksummed), clean, split, export the Chronos training files, score the baselines | 15 min |
-| `reproduce.sh train` | Zaratan | the 46-cell grid as one Slurm array on the V100s | 2 to 4 h wall, about 108 SU |
-| `reproduce.sh collect` | Zaratan | every run's record and the seed summaries into `results/`, with SU from `sacct` | 1 min |
-| `reproduce.sh analysis` | anywhere | the metric tables and every figure from `results/` | 1 min |
-| `reproduce.sh verify` | anywhere | the test suite, then the tables and figures rebuilt into a temporary directory and compared with the committed ones | 1 min |
+| `bash scripts/reproduce.sh data` | laptop or Zaratan | download SDWPF (1.0 GB, checksummed), clean, split, export the Chronos training files, score the baselines | 15 min |
+| `bash scripts/reproduce.sh train` | Zaratan | the 46-cell grid as one Slurm array on the V100s | 2 to 4 h wall, about 108 SU |
+| `bash scripts/reproduce.sh collect` | Zaratan | every run's record and the seed summaries into `results/`, with SU from `sacct` | 1 min |
+| `bash scripts/reproduce.sh analysis` | anywhere | the metric tables and every figure from `results/` | 1 min |
+| `bash scripts/reproduce.sh verify` | anywhere | tests, then tables and figures rebuilt and compared with the committed ones | 1 min |
 
-On Zaratan, run `bash scripts/setup_env.sh` once and see [docs/zaratan_setup.md](docs/zaratan_setup.md) for login, allocation and the smoke test. Each stage's scripts, configs and outputs are described in [docs/commands.md](docs/commands.md).
+Each stage's scripts, configs and outputs are described in [docs/commands.md](docs/commands.md).
 
 ## Repository layout
 
