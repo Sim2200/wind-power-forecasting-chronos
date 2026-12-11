@@ -36,6 +36,9 @@ import torch
 from wpf import grid, metrics, score_sdwpf
 from wpf.data import splits
 
+# torch.OutOfMemoryError arrived in torch 2.5; torch 2.2 (the last Intel-Mac wheel, the laptop venv) has only the CUDA one
+OutOfMemoryError = getattr(torch, "OutOfMemoryError", torch.cuda.OutOfMemoryError)
+
 _LOG = logging.getLogger(__name__)
 
 CONTEXT_MODES = ("keep", "nan")
@@ -81,7 +84,7 @@ def forecast(pipeline, x: np.ndarray, horizon: int = max(splits.HORIZONS), batch
         try:
             q, _ = pipeline.predict_quantiles(flat[i : i + batch_size], prediction_length=horizon,
                                               quantile_levels=list(quantiles), num_samples=num_samples)
-        except torch.OutOfMemoryError:
+        except OutOfMemoryError:
             # chronos-t5-base at 20 samples x 64 contexts fills a 32 GB V100: halve the batch and redo this slice
             if batch_size == 1:
                 raise

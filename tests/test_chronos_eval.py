@@ -75,7 +75,7 @@ class OOMAbovePipeline(FakePipeline):
     def predict_quantiles(self, inputs, prediction_length, quantile_levels, num_samples=None):
         if len(inputs) > self.limit:
             self.calls.append(-len(inputs))
-            raise torch.OutOfMemoryError("fake")
+            raise chronos_eval.OutOfMemoryError("fake")
         return super().predict_quantiles(inputs, prediction_length, quantile_levels, num_samples)
 
 
@@ -86,7 +86,7 @@ def test_forecast_halves_the_batch_on_out_of_memory():
     assert pipe.calls == [-8, -4, 2, 2, 2, 2, 2]  # halved until it fits, every row forecast exactly once
     np.testing.assert_allclose(median[:, 0], x[:, -1])
     assert q.shape == (9, 10, 8)
-    with pytest.raises(torch.OutOfMemoryError):
+    with pytest.raises(chronos_eval.OutOfMemoryError):
         chronos_eval.forecast(OOMAbovePipeline(limit=0), x, horizon=8, batch_size=2)
 
 
