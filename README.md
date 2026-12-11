@@ -2,6 +2,8 @@
 
 **Wind power forecasting with PatchTST and Chronos.** DATA612 Deep Learning, University of Maryland, Fall 2026. Group 8: Simran Kharbanda (UID 122283671) and Tanmay Sharma (UID 121997234).
 
+[![verify](https://github.com/Sim2200/wind-power-forecasting-chronos/actions/workflows/verify.yml/badge.svg)](https://github.com/Sim2200/wind-power-forecasting-chronos/actions/workflows/verify.yml)
+
 [Project page](https://sim2200.github.io/wind-power-forecasting-chronos/) · [Slides](docs/presentation/DATA612_PWS1_group8_presentation.pdf) · [Result tables](docs/analysis/ex03_tables.md) · [Findings](docs/analysis/ex03_findings.md) · [Command reference](docs/commands.md)
 
 A wind farm operator needs the next ten hours of power, turbine by turbine. Should they train a small transformer on the farm's own history, use a pretrained time-series foundation model as it is, or fine-tune that model on the farm's data? We built a PatchTST from the paper and trained it from scratch, and ran Chronos-T5 zero-shot, fully fine-tuned and fine-tuned with LoRA, on 134 turbines at 5%, 25% and 100% of the training data, three seeds each, one shared scorer, three held-out periods.
@@ -53,7 +55,7 @@ pip install -r requirements.txt torch matplotlib && pip install -e .
 bash scripts/reproduce.sh verify
 ```
 
-`verify` runs the test suite, rebuilds every metric table and figure from `results/` into a temporary directory and compares them with the committed `docs/analysis/ex03_tables.md` and `docs/figures/`. It ends with `verify: OK`. Intel Macs need `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `transformers>=4.56`.
+`verify` runs the test suite, rebuilds every metric table and figure from `results/` into a temporary directory and compares them with the committed `docs/analysis/ex03_tables.md` and `docs/figures/`. It ends with `verify: OK`. The same stage runs on GitHub Actions on every push to `main` (badge above). Intel Macs need `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `transformers>=4.56`.
 
 The live demo runs on the same setup: zero-shot Chronos on one turbine window, scored against persistence, about ten seconds on a laptop CPU.
 
