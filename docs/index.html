@@ -16,7 +16,7 @@
   header .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; color: #9fd0dc; margin: 0 0 14px; }
   header h1 { font-size: 2.5rem; line-height: 1.15; margin: 0 0 8px; letter-spacing: -.01em; }
   header h1 small { display: block; font-size: 1.35rem; font-weight: 500; color: #cfe6ec; margin-top: 8px; }
-  header .lead { max-width: 780px; margin: 22px 0 0; color: #dbeaee; font-size: 1.08rem; }
+  header .lead { max-width: 780px; margin: 18px 0 0; color: #dbeaee; font-size: 1.08rem; }
   header .by { color: #b9d6dd; margin: 14px 0 0; font-size: .95rem; }
   .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
   .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: .95rem; border: 1px solid rgba(255,255,255,.35); color: #fff; }
@@ -70,6 +70,7 @@
   <div class="wrap">
     <p class="kicker">DATA612 Deep Learning &middot; University of Maryland &middot; Fall 2026 &middot; Group 8</p>
     <h1>Do time-series foundation models need fine-tuning?<small>Wind power forecasting with PatchTST and Chronos</small></h1>
+    <p class="lead"><b>The problem.</b> A wind farm operator needs the next ten hours of power, turbine by turbine, and has three ways to get it: train a small model on the farm's own history, use a pretrained time-series foundation model as it is, or fine-tune that model on the farm's data. Which is more accurate, and what does each cost in data and GPU time?</p>
     <p class="lead">A PatchTST we implemented and trained from scratch, against Chronos-T5 used zero-shot, fully fine-tuned and fine-tuned with LoRA, on 134 wind turbines, at 5%, 25% and 100% of the training data, three seeds each, one shared scorer.</p>
     <p class="by">Simran Kharbanda and Tanmay Sharma</p>
     <div class="buttons">
