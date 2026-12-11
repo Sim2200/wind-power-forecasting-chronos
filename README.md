@@ -2,6 +2,8 @@
 
 **DATA612 PWS1 Group Project**: Deep Learning (DATA/MSML 612), Fall 2026, University of Maryland.
 
+Project page: https://sim2200.github.io/wind-power-forecasting-chronos/ (the question, setup, result figures, training curves, demo and reproduce steps on one page; source in `docs/index.html`).
+
 We forecast wind-farm power with a PatchTST transformer implemented from scratch, and compare it against the pretrained Chronos foundation model used zero-shot, fully fine-tuned, and fine-tuned with LoRA, each with 5%, 25% and 100% of the training data.
 
 ## Data
