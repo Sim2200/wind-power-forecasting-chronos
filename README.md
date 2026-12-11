@@ -1,6 +1,6 @@
 # Do time-series foundation models need fine-tuning?
 
-**Wind power forecasting with PatchTST and Chronos.** DATA612 Deep Learning, University of Maryland, Fall 2026. Group 8: Simran Kharbanda and Tanmay Sharma.
+**Wind power forecasting with PatchTST and Chronos.** DATA612 Deep Learning, University of Maryland, Fall 2026. Group 8: Simran Kharbanda (UID 122283671) and Tanmay Sharma (UID 121997234).
 
 [Project page](https://sim2200.github.io/wind-power-forecasting-chronos/) · [Slides](docs/presentation/DATA612_PWS1_group8_presentation.pdf) · [Result tables](docs/analysis/ex03_tables.md) · [Findings](docs/analysis/ex03_findings.md) · [Command reference](docs/commands.md)
 
