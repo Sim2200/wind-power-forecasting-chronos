@@ -6,49 +6,78 @@
 <title>Do Time-Series Foundation Models Need Fine-Tuning? Wind power forecasting with PatchTST and Chronos</title>
 <meta name="description" content="DATA612 group project, University of Maryland, Fall 2026: PatchTST trained from scratch against Chronos zero-shot, fine-tuned and LoRA on the SDWPF wind farm.">
 <style>
-  :root { --teal: #0f3f46; --teal-2: #2a7f9e; --ink: #1e2a2e; --muted: #5d6b70; --bg: #f6f8f8; --card: #ffffff; --line: #d9e1e3; }
+  :root { --teal: #0f3f46; --teal-2: #1f7a95; --accent: #e8a33d; --ink: #1b2628; --muted: #5a6a6f; --bg: #f4f7f8; --card: #ffffff; --line: #dbe4e6; --shadow: 0 1px 2px rgba(15,63,70,.06), 0 8px 24px rgba(15,63,70,.08); }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
-  header { background: var(--teal); color: #fff; padding: 56px 20px 40px; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
-  header h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 12px; }
-  header p { max-width: 760px; margin: 0 0 8px; color: #d6e6ea; }
-  header a { color: #fff; }
-  nav { background: #0b2f35; }
-  nav .wrap { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 20px; }
-  nav a { color: #cfe3e8; text-decoration: none; font-size: 0.95rem; }
-  nav a:hover { color: #fff; text-decoration: underline; }
-  section { padding: 36px 0 8px; }
-  h2 { font-size: 1.45rem; margin: 0 0 12px; color: var(--teal); }
-  h3 { font-size: 1.1rem; margin: 22px 0 6px; }
-  p { margin: 0 0 12px; }
-  .lead { font-size: 1.1rem; }
-  figure { margin: 18px 0 24px; }
-  figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); background: #fff; }
-  figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 6px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 18px 0; }
-  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
-  .stat b { display: block; font-size: 1.6rem; color: var(--teal-2); }
-  .stat span { color: var(--muted); font-size: 0.9rem; }
-  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; background: var(--card); margin: 12px 0 20px; display: block; overflow-x: auto; }
-  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; white-space: nowrap; }
-  th { background: #e8f0f2; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body { margin: 0; font: 17px/1.6 -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--teal-2); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header { background: linear-gradient(135deg, #0b2f35 0%, #0f3f46 55%, #16596a 100%); color: #fff; padding: 72px 0 56px; }
+  header .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; color: #9fd0dc; margin: 0 0 14px; }
+  header h1 { font-size: 2.5rem; line-height: 1.15; margin: 0 0 8px; letter-spacing: -.01em; }
+  header h1 small { display: block; font-size: 1.35rem; font-weight: 500; color: #cfe6ec; margin-top: 8px; }
+  header .lead { max-width: 780px; margin: 22px 0 0; color: #dbeaee; font-size: 1.08rem; }
+  header .by { color: #b9d6dd; margin: 14px 0 0; font-size: .95rem; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: .95rem; border: 1px solid rgba(255,255,255,.35); color: #fff; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #1b2628; }
+  .btn:hover { filter: brightness(1.08); }
+  nav { background: #0b2f35; position: sticky; top: 0; z-index: 5; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  nav .wrap { display: flex; flex-wrap: wrap; gap: 2px 22px; padding: 12px 24px; }
+  nav a { color: #cfe3e8; text-decoration: none; font-size: .92rem; font-weight: 500; }
+  nav a:hover { color: #fff; }
+  main { padding-bottom: 20px; }
+  section { padding: 48px 0 12px; }
+  section + section { border-top: 1px solid var(--line); }
+  h2 { font-size: 1.7rem; margin: 0 0 16px; color: var(--teal); letter-spacing: -.01em; }
+  h2 .n { color: var(--accent); font-weight: 700; margin-right: 10px; }
+  h3 { font-size: 1.12rem; margin: 26px 0 8px; color: var(--teal); }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 1.15rem; }
+  .callout { background: var(--card); border-left: 4px solid var(--accent); box-shadow: var(--shadow); border-radius: 8px; padding: 18px 22px; margin: 20px 0 26px; font-size: 1.08rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 20px 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; box-shadow: var(--shadow); }
+  .card h4 { margin: 0 0 8px; font-size: 1rem; color: var(--teal-2); text-transform: uppercase; letter-spacing: .06em; }
+  .card p { margin: 0; font-size: .98rem; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 24px 0 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .stat b { display: block; font-size: 1.9rem; color: var(--teal-2); line-height: 1.15; }
+  .stat span { color: var(--muted); font-size: .9rem; }
+  .tablewrap { overflow-x: auto; margin: 12px 0 24px; border-radius: 10px; box-shadow: var(--shadow); border: 1px solid var(--line); background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  th, td { padding: 9px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { background: #e6eff1; color: var(--teal); font-weight: 600; position: sticky; top: 0; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:nth-child(even) td { background: #fafcfc; }
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
-  pre { background: #10282c; color: #e6f0f2; padding: 14px; border-radius: 6px; overflow-x: auto; }
-  ul { padding-left: 22px; } li { margin-bottom: 6px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } header h1 { font-size: 1.5rem; } }
-  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; padding: 24px 0 40px; margin-top: 30px; }
+  td.best { font-weight: 700; color: var(--teal-2); }
+  figure { margin: 22px 0 30px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px 10px; box-shadow: var(--shadow); }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { font-size: .9rem; color: var(--muted); margin: 10px 4px 2px; line-height: 1.45; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: #e9f0f2; padding: 1px 5px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; background: #10282c; color: #e6f0f2; padding: 16px 18px; border-radius: 10px; overflow-x: auto; line-height: 1.55; }
+  pre code { background: none; padding: 0; color: inherit; }
+  ul { padding-left: 22px; } li { margin-bottom: 8px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .two figure { margin-top: 10px; }
+  .refs li { font-size: .95rem; color: #2e3c40; }
+  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; padding: 28px 0 48px; margin-top: 40px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } header h1 { font-size: 1.7rem; } header h1 small { font-size: 1.1rem; } body { font-size: 16px; } }
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
-    <h1>Do time-series foundation models need fine-tuning?<br>Wind power forecasting with PatchTST and Chronos</h1>
-    <p>DATA612 Deep Learning, University of Maryland, Fall 2026. Group 8: Simran Kharbanda and Tanmay Sharma.</p>
-    <p>A PatchTST we implemented and trained from scratch, against Chronos-T5 used zero-shot, fully fine-tuned and fine-tuned with LoRA, on 134 wind turbines, at 5%, 25% and 100% of the training data, three seeds each, one shared scorer.</p>
-    <p><a href="https://github.com/Sim2200/wind-power-forecasting-chronos">github.com/Sim2200/wind-power-forecasting-chronos</a></p>
+    <p class="kicker">DATA612 Deep Learning &middot; University of Maryland &middot; Fall 2026 &middot; Group 8</p>
+    <h1>Do time-series foundation models need fine-tuning?<small>Wind power forecasting with PatchTST and Chronos</small></h1>
+    <p class="lead">A PatchTST we implemented and trained from scratch, against Chronos-T5 used zero-shot, fully fine-tuned and fine-tuned with LoRA, on 134 wind turbines, at 5%, 25% and 100% of the training data, three seeds each, one shared scorer.</p>
+    <p class="by">Simran Kharbanda and Tanmay Sharma</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/Sim2200/wind-power-forecasting-chronos">Code and results on GitHub</a>
+      <a class="btn" href="presentation/DATA612_PWS1_group8_presentation.pdf">Slides (PDF)</a>
+      <a class="btn" href="#results">Results</a>
+      <a class="btn" href="#reproduce">Reproduce</a>
+    </div>
   </div>
 </header>
 <nav><div class="wrap">
@@ -59,7 +88,7 @@
 <main class="wrap">
 
 <section id="question">
-  <h2>The question</h2>
+  <h2><span class="n">01</span>The question</h2>
   <p class="lead">A wind farm operator needs the next ten hours of power, turbine by turbine. Should they train a small transformer on the farm's own history, use a pretrained time-series foundation model as it is, or fine-tune that model on the farm's data? And what does each choice cost in data and GPU time?</p>
   <ul>
     <li><b>RQ1.</b> Does PatchTST trained from scratch on the farm beat zero-shot Chronos at each horizon?</li>
@@ -75,13 +104,13 @@
 </section>
 
 <section id="data">
-  <h2>Data</h2>
+  <h2><span class="n">02</span>Data</h2>
   <p>SDWPF (Baidu KDD Cup 2022): 4.7 million rows of active power in kW plus wind and status covariates. Following the dataset paper, readings are flagged as unknown (curtailment), abnormal or missing; 76% are valid, and only those count towards losses and metrics. Flagged readings stay in the input history, because the turbine did produce that value.</p>
   <p>The split is chronological and aligned to whole days: 171 days of training, 25 of validation, 49 of test. The 5% and 25% subsets are the most recent 1,231 and 6,156 steps of the training period, nested, mirroring a newly commissioned farm. Forecast origins sit every 6 hours: 99 validation and 195 test origins per turbine, identical for every model. Two extra folds move the split back by 25 and 50 days so that three held-out periods can be compared.</p>
 </section>
 
 <section id="models">
-  <h2>Models</h2>
+  <h2><span class="n">03</span>Models</h2>
   <div class="two">
     <div>
       <h3>Trained from scratch</h3>
@@ -103,25 +132,30 @@
 </section>
 
 <section id="evaluation">
-  <h2>Evaluation</h2>
+  <h2><span class="n">04</span>Evaluation</h2>
   <p>One scorer for every model: MASE (MAE over the seasonal-naive MAE of the training period, per turbine, so 1.0 means "as good as repeating yesterday"), WQL over the nine quantiles and MAE in kW, at H = 6, 36 and 64, over valid readings only. Cost is Slurm service units (12 SU per V100-hour), training and inference seconds, and trainable parameters. Every recipe was chosen on validation; the test split was scored once per final model, and paired bootstrap intervals over the forecast origins say which differences are real.</p>
 </section>
 
 <section id="results">
-  <h2>Results</h2>
-  <p class="lead">The answer depends on the period being forecast. On two of the three held-out periods, PatchTST and the LSTM beat zero-shot Chronos by 3 to 10% MASE at the long horizons; on the calmest one, zero-shot Chronos and persistence beat them by 2 to 7%, and nothing beats persistence. At one hour ahead the last value is never beaten. Fine-tuning Chronos moves it by at most 3 to 5%, LoRA by nothing, and fine-tuning on seven turbines makes it worse.</p>
+  <h2><span class="n">05</span>Results</h2>
+  <p class="callout">The answer depends on the period being forecast. On two of the three held-out periods, PatchTST and the LSTM beat zero-shot Chronos by 3 to 10% MASE at the long horizons; on the calmest one, zero-shot Chronos and persistence beat them by 2 to 7%, and nothing beats persistence. At one hour ahead the last value is never beaten. Fine-tuning Chronos moves it by at most 3 to 5%, LoRA by nothing, and fine-tuning on seven turbines makes it worse.</p>
+  <div class="cards">
+    <div class="card"><h4>Long horizons</h4><p>On two of three held-out periods the from-scratch models lead zero-shot Chronos by 3 to 10% MASE at 6 to 10 h ahead; on the calm period they trail by 2 to 7%.</p></div>
+    <div class="card"><h4>One hour ahead</h4><p>Persistence is never beaten: the last reading is the forecast to beat at the shortest horizon, for every model.</p></div>
+    <div class="card"><h4>Fine-tuning</h4><p>Full fine-tuning moves Chronos by at most 3 to 5%, LoRA by nothing measurable, and fine-tuning on seven turbines makes the model worse.</p></div>
+    <div class="card"><h4>Cost</h4><p>Training PatchTST and fine-tuning Chronos cost about the same GPU time; Chronos then pays five times more at inference for its sampled forecasts.</p></div>
+  </div>
 
-  <h3>MASE at H = 6 / 36 / 64 with 100% of the training data (mean over three seeds)</h3>
-  <table>
-    <tr><th>Model</th><th>Val H=6</th><th>Val H=36</th><th>Val H=64</th><th>Test H=6</th><th>Test H=36</th><th>Test H=64</th></tr>
+  <h3>MASE at H = 6 / 36 / 64 with 100% of the training data (mean over three seeds; best per column in bold)</h3>
+  <div class="tablewrap"><table><thead><tr><th>Model</th><th>Val H=6</th><th>Val H=36</th><th>Val H=64</th><th>Test H=6</th><th>Test H=36</th><th>Test H=64</th></tr></thead><tbody>
     <tr><td>PatchTST (quantile)</td><td class="num">0.273</td><td class="num">0.551</td><td class="num">0.628</td><td class="num">0.265</td><td class="num">0.506</td><td class="num">0.602</td></tr>
-    <tr><td>LSTM</td><td class="num">0.272</td><td class="num">0.542</td><td class="num">0.616</td><td class="num">0.259</td><td class="num">0.501</td><td class="num">0.609</td></tr>
+    <tr><td>LSTM</td><td class="num">0.272</td><td class="num best">0.542</td><td class="num best">0.616</td><td class="num">0.259</td><td class="num">0.501</td><td class="num">0.609</td></tr>
     <tr><td>Chronos-small, full fine-tune</td><td class="num">0.264</td><td class="num">0.594</td><td class="num">0.706</td><td class="num">0.235</td><td class="num">0.462</td><td class="num">0.571</td></tr>
     <tr><td>Chronos-small, LoRA r8</td><td class="num">0.266</td><td class="num">0.595</td><td class="num">0.702</td><td class="num">0.238</td><td class="num">0.473</td><td class="num">0.590</td></tr>
     <tr><td>Chronos-small, zero-shot</td><td class="num">0.267</td><td class="num">0.593</td><td class="num">0.698</td><td class="num">0.239</td><td class="num">0.473</td><td class="num">0.590</td></tr>
-    <tr><td>Chronos-base, full fine-tune (2 GPUs)</td><td class="num">0.261</td><td class="num">0.587</td><td class="num">0.697</td><td class="num">0.233</td><td class="num">0.457</td><td class="num">0.568</td></tr>
-    <tr><td>Persistence</td><td class="num">0.263</td><td class="num">0.605</td><td class="num">0.724</td><td class="num">0.235</td><td class="num">0.458</td><td class="num">0.564</td></tr>
-  </table>
+    <tr><td>Chronos-base, full fine-tune (2 GPUs)</td><td class="num best">0.261</td><td class="num">0.587</td><td class="num">0.697</td><td class="num best">0.233</td><td class="num best">0.457</td><td class="num">0.568</td></tr>
+    <tr><td>Persistence</td><td class="num">0.263</td><td class="num">0.605</td><td class="num">0.724</td><td class="num">0.235</td><td class="num">0.458</td><td class="num best">0.564</td></tr>
+  </tbody></table></div>
 
   <figure><img src="figures/ex03_periods.png" alt="The three held-out periods side by side at H = 36 and 64">
     <figcaption>Three held-out periods at H = 36 and 64. The from-scratch models win the two more volatile periods and lose the calm one.</figcaption></figure>
@@ -143,7 +177,7 @@
 </section>
 
 <section id="training">
-  <h2>Training process</h2>
+  <h2><span class="n">06</span>Training process</h2>
   <p>End metrics alone do not settle fine-tuning against training from scratch, so the runs are shown. Every PatchTST cell keeps its first epoch and the LSTM its first to third; after that validation loss rises while training loss keeps falling, and early stopping ends the runs after six to eight epochs.</p>
   <figure><img src="figures/ex03_training_curves.png" alt="Train and validation loss per epoch for PatchTST and LSTM"><figcaption>Train (dashed) and validation (solid) pinball loss per epoch, three seeds per cell, kept epoch marked.</figcaption></figure>
   <p>Chronos is the opposite story: the pretrained model starts near its floor, 1000 steps at lr 1e-5 move the loss by less than 0.1, and the recipes that lower the loss faster (the paper's 1e-3, or 5000 steps) forecast worse. The same architecture from random weights never reaches the pretrained start.</p>
@@ -151,14 +185,14 @@
 </section>
 
 <section id="demo">
-  <h2>Live demo</h2>
+  <h2><span class="n">07</span>Live demo</h2>
   <p>Zero-shot Chronos on one turbine window, on a laptop CPU, in about ten seconds: the same 288-step context the evaluation builds, the 64-step median and 10 to 90% band over the truth, next to persistence, with that window's MAE and MASE beside the farm-wide test numbers. <code>--sweep 30</code> then scores 30 test origins of the turbine with a running Chronos-versus-persistence tally and ends near the farm-wide tie.</p>
   <pre>python scripts/demo/forecast_one.py --turbine 76 --origin-index 56 --sweep 30</pre>
   <figure><img src="figures/demo_forecast.png" alt="Demo forecast for one turbine window"><figcaption>One test window of turbine 76: history (grey), truth (black), Chronos median and band (blue), persistence (orange).</figcaption></figure>
 </section>
 
 <section id="limits">
-  <h2>Limitations</h2>
+  <h2><span class="n">08</span>Limitations</h2>
   <ul>
     <li>The three held-out periods disagree on the ranking; all three are reported and nothing was tuned on any of them. A single test split would have told a different story.</li>
     <li>The Chronos seeds trained identically (the training logs match), so their spread is inference sampling only; the bootstrap intervals are the uncertainty to read.</li>
@@ -168,7 +202,7 @@
 </section>
 
 <section id="reproduce">
-  <h2>Reproduce</h2>
+  <h2><span class="n">09</span>Reproduce</h2>
   <p>Every number comes from the committed <code>results/</code> and the scripts in the repository. On a laptop, <code>verify</code> rebuilds the tables and figures from those results and checks them against the committed ones; on Zaratan, <code>train</code> re-runs the 46-cell grid.</p>
   <pre>git clone https://github.com/Sim2200/wind-power-forecasting-chronos
 cd wind-power-forecasting-chronos
@@ -177,17 +211,22 @@ pip install -r requirements.txt torch matplotlib &amp;&amp; pip install -e .
 bash scripts/reproduce.sh verify      # tests, tables, figures
 bash scripts/reproduce.sh data        # download and prepare SDWPF
 bash scripts/reproduce.sh train       # Zaratan: the grid, about 108 SU</pre>
-  <p>Full tables: <a href="analysis/ex03_tables.md">docs/analysis/ex03_tables.md</a>. Findings: <a href="analysis/ex03_findings.md">docs/analysis/ex03_findings.md</a>. Cluster setup: <a href="zaratan_setup.md">docs/zaratan_setup.md</a>.</p>
+  <p>Full tables: <a href="https://github.com/Sim2200/wind-power-forecasting-chronos/blob/main/docs/analysis/ex03_tables.md">docs/analysis/ex03_tables.md</a>. Findings: <a href="https://github.com/Sim2200/wind-power-forecasting-chronos/blob/main/docs/analysis/ex03_findings.md">docs/analysis/ex03_findings.md</a>. Cluster setup: <a href="https://github.com/Sim2200/wind-power-forecasting-chronos/blob/main/docs/zaratan_setup.md">docs/zaratan_setup.md</a>.</p>
 </section>
 
 <section id="refs">
-  <h2>References</h2>
-  <ul>
+  <h2><span class="n">10</span>References</h2>
+  <ul class="refs">
     <li>Nie, Nguyen, Sinthong, Kalagnanam. A time series is worth 64 words: long-term forecasting with transformers. ICLR 2023.</li>
     <li>Ansari et al. Chronos: learning the language of time series. TMLR 2024.</li>
     <li>Hu et al. LoRA: low-rank adaptation of large language models. ICLR 2022.</li>
     <li>Zhou et al. SDWPF: a dataset for spatial dynamic wind power forecasting over a large turbine array. Scientific Data 2024.</li>
     <li>Kim et al. Reversible instance normalization for accurate time-series forecasting against distribution shift. ICLR 2022.</li>
+    <li>Das, Kong, Sen, Zhou. A decoder-only foundation model for time-series forecasting. ICML 2024.</li>
+    <li>Woo et al. Unified training of universal time series forecasting transformers. ICML 2024.</li>
+    <li>Tan et al. Are language models actually useful for time series forecasting? NeurIPS 2024.</li>
+    <li>Zeng, Chen, Zhang, Xu. Are transformers effective for time series forecasting? AAAI 2023.</li>
+    <li>Hyndman, Koehler. Another look at measures of forecast accuracy. International Journal of Forecasting 2006.</li>
   </ul>
 </section>
 
