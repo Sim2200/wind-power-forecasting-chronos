@@ -1,72 +1,82 @@
-# Wind Power Forecasting: Do Time-Series Foundation Models Need Fine-Tuning?
+# Do time-series foundation models need fine-tuning?
 
-**DATA612 PWS1 Group Project**: Deep Learning (DATA/MSML 612), Fall 2026, University of Maryland.
+**Wind power forecasting with PatchTST and Chronos.** DATA612 Deep Learning, University of Maryland, Fall 2026. Group 8: Simran Kharbanda and Tanmay Sharma.
 
-Project page: https://sim2200.github.io/wind-power-forecasting-chronos/ (the question, setup, result figures, training curves, demo and reproduce steps on one page; source in `docs/index.html`).
+[Project page](https://sim2200.github.io/wind-power-forecasting-chronos/) · [Slides](docs/presentation/DATA612_PWS1_group8_presentation.pdf) · [Result tables](docs/analysis/ex03_tables.md) · [Findings](docs/analysis/ex03_findings.md) · [Command reference](docs/commands.md)
 
-We forecast wind-farm power with a PatchTST transformer implemented from scratch, and compare it against the pretrained Chronos foundation model used zero-shot, fully fine-tuned, and fine-tuned with LoRA, each with 5%, 25% and 100% of the training data.
+A wind farm operator needs the next ten hours of power, turbine by turbine. Should they train a small transformer on the farm's own history, use a pretrained time-series foundation model as it is, or fine-tune that model on the farm's data? We built a PatchTST from the paper and trained it from scratch, and ran Chronos-T5 zero-shot, fully fine-tuned and fine-tuned with LoRA, on 134 turbines at 5%, 25% and 100% of the training data, three seeds each, one shared scorer, three held-out periods.
+
+## What we found
+
+- **Long horizons.** On two of the three held-out periods the from-scratch models beat zero-shot Chronos by 3 to 10% MASE at 6 to 10 hours ahead. On the calmest period zero-shot Chronos and persistence beat them by 2 to 7%.
+- **One hour ahead.** Nothing beats the last reading.
+- **Fine-tuning.** Full fine-tuning moves Chronos by at most 3 to 5%, LoRA by nothing measurable, and fine-tuning on seven turbines makes it worse. The fine-tune that scores best is the one whose weights moved least.
+- **Cost.** Training PatchTST and fine-tuning Chronos cost about the same GPU time; Chronos then pays five times more at inference for its sampled forecasts.
+
+![Three held-out periods at H = 36 and 64](docs/figures/ex03_periods.png)
+
+| Model (100% of training data) | Val H=6 | Val H=36 | Val H=64 | Test H=6 | Test H=36 | Test H=64 |
+|---|---|---|---|---|---|---|
+| PatchTST (quantile) | 0.273 | 0.551 | 0.628 | 0.265 | 0.506 | 0.602 |
+| LSTM | 0.272 | **0.542** | **0.616** | 0.259 | 0.501 | 0.609 |
+| Chronos-small, full fine-tune | 0.264 | 0.594 | 0.706 | 0.235 | 0.462 | 0.571 |
+| Chronos-small, LoRA r8 | 0.266 | 0.595 | 0.702 | 0.238 | 0.473 | 0.590 |
+| Chronos-small, zero-shot | 0.267 | 0.593 | 0.698 | 0.239 | 0.473 | 0.590 |
+| Chronos-base, full fine-tune (2 GPUs) | **0.261** | 0.587 | 0.697 | **0.233** | **0.457** | 0.568 |
+| Persistence | 0.263 | 0.605 | 0.724 | 0.235 | 0.458 | **0.564** |
+
+MASE, mean over three seeds; 1.0 means "as good as repeating yesterday". The full tables with WQL, MAE, standard deviations and cost per run are in [docs/analysis/ex03_tables.md](docs/analysis/ex03_tables.md).
+
+## Setup
+
+| | |
+|---|---|
+| Data | [SDWPF](https://arxiv.org/abs/2208.04360) (Baidu KDD Cup 2022): 134 turbines, 10-minute readings, 245 days. Chronological split of 171 / 25 / 49 days; two extra folds give three held-out periods. |
+| From scratch | PatchTST implemented from the paper (RevIN, patching, nine-quantile head, 3.06M parameters; reproduces the paper's ETTh1 numbers within 0.5%) and a two-layer LSTM with the same head. |
+| Pretrained | Chronos-T5-small (46M) and base (201M): zero-shot, full fine-tuning with Chronos' own trainer, LoRA rank 8 through PEFT, DDP on two V100s for the base model. |
+| Baselines | Persistence and seasonal naive. |
+| Metrics | MASE, WQL and MAE at 1 h, 6 h and 10.7 h ahead on identical forecast origins, paired bootstrap intervals, cost in Slurm service units. |
+| Compute | 46-cell grid as one Slurm array on UMD's Zaratan V100s, about 108 SU. |
+
+## Quick start
+
+```bash
+git clone https://github.com/Sim2200/wind-power-forecasting-chronos
+cd wind-power-forecasting-chronos
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt torch matplotlib && pip install -e .
+
+bash scripts/reproduce.sh verify     # tests, then tables and figures rebuilt from results/ and compared
+python scripts/demo/forecast_one.py --turbine 76 --origin-index 56 --sweep 30   # zero-shot Chronos on one window, laptop CPU
+```
+
+Intel Macs: `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `transformers>=4.56`.
 
 ## Reproducing the report
 
-`scripts/reproduce.sh` is the pipeline behind every number in the report, in five stages; the committed `results/` are the grid of 2026-11-19 to 2026-11-23, so the tables and figures can be rebuilt and checked without a GPU, and the experiments re-run on Zaratan.
+`scripts/reproduce.sh` is the pipeline behind every number in the report. The committed `results/` are the grid of 2026-11-19 to 2026-11-23, so the tables and figures can be rebuilt and checked without a GPU, and the experiments re-run on Zaratan.
 
 | stage | where | what it does | time |
 |---|---|---|---|
-| `bash scripts/reproduce.sh data` | laptop or Zaratan | `scripts/download_sdwpf.sh` (1.0 GB from the Hugging Face mirror, checksummed), `python -m wpf.data.sdwpf` (clean parquet), `wpf.data.splits` (the fixed split, subsets and evaluation windows), `wpf.data.chronos_arrow --flagged nan` (Chronos training files), `wpf.baselines` (persistence, seasonal naive) | 15 min |
-| `bash scripts/reproduce.sh train` | Zaratan | `python -m wpf.grid submit`: the 46-cell grid as one Slurm array on the V100s (6 model variants x {5, 25, 100%} x 3 seeds) | 2 to 4 h wall, about 108 SU |
-| `bash scripts/reproduce.sh collect` | Zaratan, after the array | `python -m wpf.grid collect`: every record to `results/ex_*.json`, seed summaries, `results/ex_grid.json` with the SU from `sacct` | 1 min |
-| `bash scripts/reproduce.sh analysis` | anywhere | `python -m wpf.grid_report` -> `docs/analysis/ex03_tables.md`; `scripts/analysis/plot_*.py` -> `docs/figures/ex03_*.png`, `ex06_*.png` | 1 min |
-| `bash scripts/reproduce.sh verify` | anywhere | the test suite, then the metric tables and figures rebuilt from `results/` into a temporary directory, compared with the committed `docs/analysis/ex03_tables.md` | 1 min |
+| `reproduce.sh data` | laptop or Zaratan | download SDWPF (1.0 GB, checksummed), clean, split, export the Chronos training files, score the baselines | 15 min |
+| `reproduce.sh train` | Zaratan | the 46-cell grid as one Slurm array on the V100s | 2 to 4 h wall, about 108 SU |
+| `reproduce.sh collect` | Zaratan | every run's record and the seed summaries into `results/`, with SU from `sacct` | 1 min |
+| `reproduce.sh analysis` | anywhere | the metric tables and every figure from `results/` | 1 min |
+| `reproduce.sh verify` | anywhere | the test suite, then the tables and figures rebuilt into a temporary directory and compared with the committed ones | 1 min |
 
-Environment. On Zaratan: `bash scripts/setup_env.sh` once (Python 3.10 module, torch 2.5.1 cu121, `requirements.txt`, `pip install -e .`; [docs/zaratan_setup.md](docs/zaratan_setup.md) has the login, allocation and smoke test), then `huggingface-cli download amazon/chronos-t5-small` on the login node (compute nodes are offline) and the clone of [chronos-forecasting](https://github.com/amazon-science/chronos-forecasting) at `~/scratch.msml612/chronos-forecasting` (`CHRONOS_REPO` overrides) for its `scripts/training/train.py`. On a laptop: a Python 3.11 venv with `pip install -r requirements.txt torch matplotlib && pip install -e .` (Intel Macs: `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `transformers>=4.56`, see Live demo). `PYTHON=.venv/bin/python` points the script at a venv that is not activated. The analysis that needs the kW predictions (`scripts/analysis/test_breakdown.py`, `regime.py`, `folds.py score-chronos`, the CF-03/CF-06 Chronos-T5-base runs and the PT-03/PT-05 ablations) is run from `output/` on Zaratan with the commands in the sections below; its outputs are committed under `results/` and read by the figures.
+On Zaratan, run `bash scripts/setup_env.sh` once and see [docs/zaratan_setup.md](docs/zaratan_setup.md) for login, allocation and the smoke test. Each stage's scripts, configs and outputs are described in [docs/commands.md](docs/commands.md).
 
-`bash scripts/reproduce.sh verify` on a clean checkout is the check that the repository, the report and the figures agree.
+## Repository layout
 
-## Data
-
-[SDWPF](https://arxiv.org/abs/2208.04360) (Baidu KDD Cup 2022): 134 turbines, 10-minute readings, 245 days. Download from Baidu AI Studio or the Hugging Face mirror `aigrids/WindFarm_raw`. Raw data is not committed to this repo.
-
-Get the raw files with `scripts/download_sdwpf.sh` (checksummed, into `data/sdwpf/raw/`), then clean them with `python -m wpf.data.sdwpf`, which writes `data/sdwpf/clean.parquet` (plus `turbine_locations.parquet` beside it) and the counts in `results/ds01_counts.json`.
-
-The split boundaries, training subsets and shared evaluation windows are fixed by `python -m wpf.data.splits --clean data/sdwpf/clean.parquet`, which writes `results/ds02_splits.json` (load it with `wpf.data.splits.load_splits`) and the coverage reports `results/ds02_window_coverage.json` and `results/ds02_window_counts.npz`.
-
-The Chronos training subsets are exported as GluonTS Arrow files by `python -m wpf.data.chronos_arrow` (reads `data/sdwpf/clean.parquet`, writes `data/sdwpf/chronos/train_{5,25,100}pct.arrow`, `val.arrow` and `results/ds03_chronos_export.json`; `--flagged nan` blanks the unknown/abnormal readings instead of keeping them and writes to `data/sdwpf/chronos_nan/` and `results/ds03_chronos_export_nan.json`); it needs `gluonts` on Python 3.10-3.13, and `train.py` must be run with the `chronos_train_args` from that manifest.
-
-## PatchTST on SDWPF
-
-`python -m wpf.train_sdwpf --config configs/sdwpf_5pct.json --out output/sdwpf_5pct.json` trains one PatchTST shared across the 134 turbines on a training subset (`fraction` 0.05 / 0.25 / 1.0 in `configs/sdwpf_*.json`), with a masked loss over valid target steps, early stopping on the shared validation origins, and one scoring of the test origins at the end. It writes the result JSON (with the shared DS-04 metrics for val and test), the best weights (`.pt`) and the kW predictions (`_pred.npz`, `val` and `test` arrays of shape turbines x origins x 64). `python -m wpf.score_sdwpf --pred output/sdwpf_5pct_pred.npz --name patchtst_5pct --out results/` scores such a file with `wpf.metrics` and writes `results/patchtst_5pct_val.json` and `_test.json`, the per-model result files. On Zaratan: `CFG=sdwpf_5pct sbatch slurm/sdwpf.sbatch` (`sdwpf_smoke` for a two-epoch check). `configs/sdwpf_spatial_100pct_k4.json` (PT-05) is the grid recipe with `model_type: patchtst_spatial` and `neighbours: 4`: each window carries the centre turbine and its 4 nearest turbines (`wpf.data.spatial`, from `turbine_locations.parquet`) as channels, and `wpf.models.spatial_patchtst` puts all their patch tokens, with a turbine-slot embedding, in one encoder and forecasts the centre from its own tokens (`sdwpf_spatial_smoke` is the two-epoch check). Three seeds at 100% (`results/pt05_spatial_100pct_k4_seeds.json`) land within seed noise of the plain PatchTST at H = 36 and 64 on both splits and 0.007 MASE worse at H = 6 on validation: the four nearest turbines add nothing the centre turbine's own history does not carry at these horizons. `configs/sdwpf_point_*.json` are the same settings without `quantiles` and with the grid recipe (lr 3e-5 from PT-03), for the point-head ablation (MSE loss, WQL null) next to the main grid.
-
-Head design (PT-03): `configs/sdwpf_100pct_h6.json` and `_h36.json` train one model per horizon on the full data; `python -m wpf.head_design --shared results/pt03_100pct.json --h6 results/pt03_100pct_h6.json --h36 results/pt03_100pct_h36.json` compares them with the shared 64-step head on validation WQL and writes the chosen design to `results/pt03_head_design.json`.
-
-## LSTM baseline
-
-`CFG=lstm_100pct_s2021 sbatch slurm/sdwpf.sbatch` trains the DS-06 LSTM (`model_type: lstm` in `configs/lstm_100pct_s{2021,2022,2023}.json`: RevIN, 2 x 128 LSTM over the 288-step window, the same quantile head, loss, early stopping and scoring as PatchTST) on the full training data for one seed; `lstm_smoke` is the two-epoch check. `python -m wpf.seed_summary results/lstm_100pct_s2021.json results/lstm_100pct_s2022.json results/lstm_100pct_s2023.json --out results/lstm_100pct_seeds.json` writes the mean and standard deviation over the seeds.
-
-## Chronos zero-shot
-
-`MODEL=amazon/chronos-t5-small NAME=chronos_small_zeroshot PERIODS="val test" sbatch slurm/chronos_eval.sbatch` scores the pretrained model on the shared windows without training: `python -m wpf.chronos_eval --model <hf id or checkpoint dir> --name <name> --out output/<name>.json [--results results/] [--periods val test] [--context keep|nan]` builds the 288-step kW contexts before the shared origins (missing readings as NaN, flagged readings as stored under `keep`), calls `predict_quantiles` for the 9 deciles, takes the median as the point forecast, writes the same `_pred.npz` layout as PatchTST and scores it with `wpf.metrics`. The model must be in the Hugging Face cache before the job, since compute nodes are offline. The same command scores a fine-tuned checkpoint directory.
-
-## Chronos fine-tuning
-
-`CFG=chronos_ft_5pct sbatch --gres=gpu:v100:1 slurm/chronos_ft.sbatch` fine-tunes `amazon/chronos-t5-small` on a DS-03 Arrow subset with Chronos' own `scripts/training/train.py` (`configs/chronos_ft_{5pct,5pct_nan,25pct,100pct}.yaml`: 1000 steps, lr 1e-3 annealed to 0, batch 32, context 288, prediction 64, min_past 288; `chronos_ft_smoke` is 50 steps of chronos-t5-tiny) and then scores `checkpoint-final` on the shared validation windows with `wpf.chronos_eval` (see Chronos zero-shot). The clone of chronos-forecasting is expected at `~/scratch.msml612/chronos-forecasting` (`CHRONOS_REPO` overrides). chronos-t5-small at batch 32 does not fit the 5 GB MIG slice; the V100 does a run in about 12 minutes. `configs/chronos_ft_5pct_lr{1e-4,1e-5}_nan.yaml`, `chronos_ft_{25pct,100pct}_lr1e-5_nan.yaml` and `chronos_ft_100pct_lr1e-5_nan_5k.yaml` are the recipe checks behind the grid's Chronos recipe (lr 1e-5, 1000 steps, nan export and contexts; see #52): the paper's lr 1e-3 damages the pretrained model on this data, and 5000 steps is worse than 1000. `configs/chronos_ft_5pct_lr1e-5_nan_{200,500}.yaml` (CF-06) stop the 5% recipe after 200 or 500 steps, the check on whether the 1000-step 5% fine-tune overfits the long horizons (`PERIODS="val test"` scores both splits once). `configs/chronos_scratch_5pct_lr{1e-3,1e-5}_nan.yaml` (CF-05) train the same architecture from random initialization (`random_init: true`) with that recipe, the control showing the pipeline moves weights where there is something to learn (`results/chronos_scratch_*`).
-
-`CFG=chronos_lora_5pct_lr1e-4_nan RANK=8 sbatch slurm/chronos_lora.sbatch` fine-tunes the same model with LoRA instead: `scripts/train_lora.py` runs Chronos' `train.py` with the same YAML config but wraps the T5 attention projections (q, k, v, o) with `peft` adapters of rank `RANK` (alpha 2 x rank, dropout 0.05; `wpf.lora`), so only the adapters train, then merges them into the weights and saves a plain `checkpoint-final` that `wpf.chronos_eval` scores unchanged; `run-N/adapter` keeps the adapter alone and `checkpoint-final/lora.json` (recorded as `train_info`) the rank and trainable-parameter count. `configs/chronos_lora_5pct_lr{1e-4,1e-5}_nan.yaml` are the CF-01 recipe at 10x and 1x the full fine-tuning rate, `chronos_lora_5pct_lr1e-5_nan_s{2022,2023}.yaml` the recipe on two more seeds (`results/chronos_lora_5pct_lr1e-5_nan_r8_seeds.json` is the three-seed summary) and `RANK=4|16|32` on the lr 1e-5 config the rank sweep of #59 (`results/chronos_lora_5pct_lr1e-5_nan_r{4,8,16,32}*.json`; `python scripts/plot_lora_rank_sweep.py` draws `docs/figures/lora_rank_sweep.png`, MASE and WQL against trainable parameters, with matplotlib); `chronos_lora_smoke` is 50 steps of chronos-t5-tiny. The adapters fit the MIG slice.
-
-`CFG=chronos_ft_base_5pct_nan GPUS=2 sbatch --gres=gpu:v100:2 slurm/chronos_ft_ddp.sbatch` fine-tunes `amazon/chronos-t5-base` (200M parameters) on 2 V100s with DDP (CF-03): `torchrun --nproc_per_node $GPUS` around the same `train.py`, whose Hugging Face Trainer shards the batches across the processes; the config's `per_device_train_batch_size` (32) is read as the effective batch and passed as 32 / GPUS per GPU, so the effective batch and the 1000 optimizer steps are the same on any GPU count and the config is the CF-01 grid recipe with the base model (`tests/test_chronos_base_configs.py`; V100 has no TF32 or bf16, so training is fp32 like the small-model runs). `configs/chronos_ft_base_100pct_nan.yaml` (CF-06) is the same recipe on the full training data, the base model's one full-data row next to the grid (`PERIODS="val test"`). `chronos_ft_base_scaling` is the same at 200 steps for timing (`EVAL=0`, `GPUS=1|2|4`); `results/cf03_scaling.json` records wall time, steps per second and SU per GPU count. `MODEL=amazon/chronos-t5-base NAME=chronos_base_zeroshot_nan CONTEXT=nan sbatch slurm/chronos_eval.sbatch` is the base model's zero-shot reference.
-
-## The experiment grid
-
-`python -m wpf.grid submit` launches the whole grid (EX-01) as one Slurm job array on the V100s, one GPU type for every cell so the GPU hours of the cost analysis are comparable across models: {PatchTST quantile, PatchTST point, LSTM, Chronos full fine-tune, Chronos LoRA, Chronos zero-shot}, each cell being {5, 25, 100%} x {seeds 2021, 2022, 2023} with the recipe its own task settled on (`wpf.grid.MODELS`). Each array task runs the model's existing sbatch script inside its allocation with `CFG`, `SEED`, `NAME=ex_<model>_<pct>pct_s<seed>` and `PERIODS="val test"`, so every run scores validation and, exactly once, the test windows, and its record `output/<name>.json` carries `train_seconds`, `inference_seconds`, `gpu` and the parameter count. `python -m wpf.grid list` is the dry run (one line per cell), `status` shows which cells have a record, and `submit --missing` re-submits only the cells without one. `python -m wpf.grid collect` (EX-02) copies every cell's record to `results/ex_<name>.json`, writes the three-seed summary of each (model, fraction) to `results/ex_<model>_<pct>pct_seeds.json` with `wpf.seed_summary`, and `results/ex_grid.json`: one row per cell with its metrics, GPU, Slurm job id, train and inference seconds and, from `sacct`, elapsed time and billed SU, plus the DS-05 persistence and seasonal-naive scores as `baselines` rows so the analysis reads one table (`--no-sacct` skips the accounting, `--job NAME=JOBID` supplies an id a record lacks). The grid of 2026-11-19 to 2026-11-23 cost 107.8 SU for 46 cells.
-
-`python -m wpf.grid_report` (EX-03) turns that table, the seed summaries and the Chronos-T5-base records into `docs/analysis/ex03_tables.md` (MASE, WQL and MAE at H = 6 / 36 / 64 on validation and test, mean ± std over seeds, and the cost per run), and `python scripts/analysis/plot_grid.py` draws `docs/figures/ex03_data_efficiency_{val,test}.png` (error against the training fraction per horizon) and `ex03_accuracy_vs_cost.png` (test MASE at H = 64 against SU per run and trainable parameters; matplotlib, run on a laptop). `docs/analysis/ex03_findings.md` reads them against RQ1 to RQ3. `python scripts/analysis/plot_training_curves.py` (EX-06) draws `docs/figures/ex03_training_curves.png`, train and validation loss per epoch for the PatchTST and LSTM cells from the `history` each record keeps, kept epoch marked; the tables' "Training process" section (`wpf.grid_report.training_table`) lists every trained model's optimizer, learning rate and schedule, batch, windows or steps per run, stopping rule, kept epoch and epochs run. `python scripts/analysis/chronos_train_logs.py --logs <copy of output/chronos>` (EX-06) exports the training loss, learning rate and gradient norm that Chronos' `train.py` logs every 50 steps (TensorBoard events under `output/chronos/<run>/run-N/runs/`) to `results/ex06_chronos_train_loss.json`, and `python scripts/analysis/plot_chronos_training.py` draws `docs/figures/ex06_chronos_training.png` from it: the grid's fine-tunes, the learning-rate and step-count checks, and the random-init control, each labelled with its validation MASE. `scripts/analysis/period_stats.py` and `scripts/analysis/test_breakdown.py` write the period statistics, the per-week MASE and the bootstrap intervals the findings quote (`results/ex03_period_stats.json`, `results/ex03_test_breakdown.json`). `scripts/analysis/folds.py write-split --fold N` makes the extra folds (fold 2: `results/ds02_splits_fold2.json` 146 / 25 / 25 days, so the grid's validation months become a test period; fold 3: 121 / 25 / 25, days 146 to 171), `configs/*_fold2.json` retrain PatchTST and the LSTM on it with `slurm/sdwpf.sbatch`, `folds.py score-chronos` rescores the grid's Chronos validation forecasts on fold 2's scale, `score-persistence --fold N` and `bootstrap --fold N` give every fold its persistence score and its 95% intervals paired to zero-shot (`results/fold<N>_*_test.json`, `fold<N>_bootstrap.json`); on fold 3 zero-shot Chronos is scored with `SPLITS=results/ds02_splits_fold3.json PERIODS=test sbatch slurm/chronos_eval.sbatch`. `scripts/analysis/regime.py` (EX-05) writes each held-out week's wind regime (ramp rate, wind speed) next to its weekly MASE for the three periods (`results/ex05_regime.json`, run on Zaratan: it reads the predictions). `python scripts/analysis/plot_findings.py` draws `docs/figures/ex03_weekly.png`, `ex03_bootstrap.png`, `ex03_periods.png` and `ex05_regime.png` from those files (matplotlib, laptop).
-
-## Live demo
-
-`python scripts/demo/forecast_one.py [--turbine 76 --origin-index 56] [--model amazon/chronos-t5-small] [--out output/demo_forecast.png]` runs zero-shot Chronos on one turbine window on a laptop CPU: the 288 kW readings before one of the shared test origins (the same context `wpf.chronos_eval` builds, mode `keep`), the 64-step median and 10-90% band over the truth, and the persistence line, with MAE and MASE of both at H = 6 / 36 / 64 on that window printed next to the farm-wide test numbers from `results/`. `--sweep 30` then scores 30 evenly spaced test origins of the same turbine in batches of 5 with a running Chronos-versus-persistence tally at H = 64, about 55 s on the laptop, ending near the farm-wide tie. About 10 s end to end on an Intel laptop (data load, 46M-parameter model load, 2-3 s inference); the checkpoint downloads from Hugging Face on first use (about 190 MB). Laptop setup: a Python 3.11 venv with `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `chronos-forecasting`, `transformers>=4.56`, `matplotlib` and `pip install -e .` (Intel Macs have no newer torch wheel; Apple Silicon and Linux can follow `requirements.txt`).
-
-## Running on Zaratan
-
-To run on UMD's Zaratan HPC cluster, see [docs/zaratan_setup.md](docs/zaratan_setup.md).
+```
+src/wpf/            package: data pipeline, models, training, Chronos evaluation, LoRA, metrics, grid runner, report
+configs/            one JSON or YAML per run (PatchTST, LSTM, Chronos fine-tune, LoRA, DDP, folds)
+slurm/              sbatch scripts for Zaratan
+scripts/            reproduce.sh, data download, analysis and plotting, the live demo
+results/            every run's metrics and the grid table (committed)
+docs/               project page, figures, result tables and findings, slides, interim report, proposal
+tests/              192 pytest tests
+```
 
 ## References
 
@@ -74,8 +84,4 @@ To run on UMD's Zaratan HPC cluster, see [docs/zaratan_setup.md](docs/zaratan_se
 - Ansari et al. *Chronos: Learning the Language of Time Series.* TMLR 2024.
 - Hu et al. *LoRA: Low-Rank Adaptation of Large Language Models.* ICLR 2022.
 - Zhou et al. *SDWPF: A Dataset for Spatial Dynamic Wind Power Forecasting over a Large Turbine Array.* Scientific Data 2024.
-
-## Team
-
-- Simran Kharbanda
-- Tanmay Sharma
+- Kim et al. *Reversible Instance Normalization for Accurate Time-Series Forecasting against Distribution Shift.* ICLR 2022.
