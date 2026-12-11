@@ -4,6 +4,22 @@
 
 We forecast wind-farm power with a PatchTST transformer implemented from scratch, and compare it against the pretrained Chronos foundation model used zero-shot, fully fine-tuned, and fine-tuned with LoRA, each with 5%, 25% and 100% of the training data.
 
+## Reproducing the report
+
+`scripts/reproduce.sh` is the pipeline behind every number in the report, in five stages; the committed `results/` are the grid of 2026-11-19 to 2026-11-23, so the tables and figures can be rebuilt and checked without a GPU, and the experiments re-run on Zaratan.
+
+| stage | where | what it does | time |
+|---|---|---|---|
+| `bash scripts/reproduce.sh data` | laptop or Zaratan | `scripts/download_sdwpf.sh` (1.0 GB from the Hugging Face mirror, checksummed), `python -m wpf.data.sdwpf` (clean parquet), `wpf.data.splits` (the fixed split, subsets and evaluation windows), `wpf.data.chronos_arrow --flagged nan` (Chronos training files), `wpf.baselines` (persistence, seasonal naive) | 15 min |
+| `bash scripts/reproduce.sh train` | Zaratan | `python -m wpf.grid submit`: the 46-cell grid as one Slurm array on the V100s (6 model variants x {5, 25, 100%} x 3 seeds) | 2 to 4 h wall, about 108 SU |
+| `bash scripts/reproduce.sh collect` | Zaratan, after the array | `python -m wpf.grid collect`: every record to `results/ex_*.json`, seed summaries, `results/ex_grid.json` with the SU from `sacct` | 1 min |
+| `bash scripts/reproduce.sh analysis` | anywhere | `python -m wpf.grid_report` -> `docs/analysis/ex03_tables.md`; `scripts/analysis/plot_*.py` -> `docs/figures/ex03_*.png`, `ex06_*.png` | 1 min |
+| `bash scripts/reproduce.sh verify` | anywhere | the test suite, then the metric tables and figures rebuilt from `results/` into a temporary directory, compared with the committed `docs/analysis/ex03_tables.md` | 1 min |
+
+Environment. On Zaratan: `bash scripts/setup_env.sh` once (Python 3.10 module, torch 2.5.1 cu121, `requirements.txt`, `pip install -e .`; [docs/zaratan_setup.md](docs/zaratan_setup.md) has the login, allocation and smoke test), then `huggingface-cli download amazon/chronos-t5-small` on the login node (compute nodes are offline) and the clone of [chronos-forecasting](https://github.com/amazon-science/chronos-forecasting) at `~/scratch.msml612/chronos-forecasting` (`CHRONOS_REPO` overrides) for its `scripts/training/train.py`. On a laptop: a Python 3.11 venv with `pip install -r requirements.txt torch matplotlib && pip install -e .` (Intel Macs: `torch==2.2.2`, `numpy<2`, `pyarrow<21`, `transformers>=4.56`, see Live demo). `PYTHON=.venv/bin/python` points the script at a venv that is not activated. The analysis that needs the kW predictions (`scripts/analysis/test_breakdown.py`, `regime.py`, `folds.py score-chronos`, the CF-03/CF-06 Chronos-T5-base runs and the PT-03/PT-05 ablations) is run from `output/` on Zaratan with the commands in the sections below; its outputs are committed under `results/` and read by the figures.
+
+`bash scripts/reproduce.sh verify` on a clean checkout is the check that the repository, the report and the figures agree.
+
 ## Data
 
 [SDWPF](https://arxiv.org/abs/2208.04360) (Baidu KDD Cup 2022): 134 turbines, 10-minute readings, 245 days. Download from Baidu AI Studio or the Hugging Face mirror `aigrids/WindFarm_raw`. Raw data is not committed to this repo.
