@@ -4,7 +4,7 @@
 
 [![verify](https://github.com/Sim2200/wind-power-forecasting-chronos/actions/workflows/verify.yml/badge.svg)](https://github.com/Sim2200/wind-power-forecasting-chronos/actions/workflows/verify.yml)
 
-[Project page](https://sim2200.github.io/wind-power-forecasting-chronos/) · [Slides](docs/presentation/DATA612_PWS1_group8_presentation.pdf) · [Result tables](docs/analysis/ex03_tables.md) · [Findings](docs/analysis/ex03_findings.md) · [Command reference](docs/commands.md)
+[Project page](https://sim2200.github.io/wind-power-forecasting-chronos/) · [Report](docs/report/DATA612_PWS1_group8_final_report.pdf) · [Slides](docs/presentation/DATA612_PWS1_group8_presentation.pdf) · [Result tables](docs/analysis/ex03_tables.md) · [Findings](docs/analysis/ex03_findings.md) · [Command reference](docs/commands.md)
 
 A wind farm operator needs the next ten hours of power, turbine by turbine. Should they train a small transformer on the farm's own history, use a pretrained time-series foundation model as it is, or fine-tune that model on the farm's data? We built a PatchTST from the paper and trained it from scratch, and ran Chronos-T5 zero-shot, fully fine-tuned and fine-tuned with LoRA, on 134 turbines at 5%, 25% and 100% of the training data, three seeds each, one shared scorer, three held-out periods.
 
